@@ -98,6 +98,7 @@ app.UseStaticFiles();
 
 var api = app.MapGroup("/api");
 api.MapGet("/config", (FileSystemService s) => s.GetConfig());
+api.MapGet("/disk", (FileSystemService s) => s.GetDisk());
 api.MapGet("/source/list", (FileSystemService s, string? path) => s.List("source", path));
 api.MapGet("/library/list", (FileSystemService s, string? path) => s.List("library", path));
 api.MapGet("/links", (FileSystemService s, string? sourcePath, string? libraryPath) => s.GetLinks(sourcePath, libraryPath));

@@ -25,6 +25,7 @@ public record InfoResult(string Name, string Path, string FullPath, bool IsDirec
     string? TargetFullPath, bool? TargetExists, long? Size, DateTimeOffset? Created, DateTimeOffset? Modified,
     DateTimeOffset? Accessed, List<string>? LinkedFrom);
 public record SizeResult(long Bytes, int Files, int Folders, int Links, bool Incomplete);
+public record DiskResult(long Used, long Total, long Free);
 public record ErrorResult(string Error);
 
 public class ServiceException(int status, string message) : Exception(message)

@@ -35,6 +35,18 @@ public class FileSystemService
         _excluded != null && (libVirtual == _excluded ||
             libVirtual.StartsWith(_excluded + "/", StringComparison.Ordinal));
 
+    /// <summary>Usage of the filesystem holding the library directory (same numbers as <c>df</c>).</summary>
+    public DiskResult GetDisk()
+    {
+        try
+        {
+            var d = new DriveInfo(Library.RootPath);
+            return new DiskResult(d.TotalSize - d.TotalFreeSpace, d.TotalSize, d.AvailableFreeSpace);
+        }
+        catch (Exception e) when (e is IOException or ArgumentException or UnauthorizedAccessException)
+        { throw new ServiceException(503, "Disk usage is unavailable."); }
+    }
+
     public ConfigResult GetConfig() =>
         new(Path.GetFileName(Source.RootPath), Path.GetFileName(Library.RootPath));
 

@@ -32,6 +32,7 @@ function postJson(url, data) {
 
 export const api = {
   config: () => request('api/config'),
+  disk: () => request('api/disk'),
   authStatus: () => request('api/auth/status'),
   logout: () => postJson('api/auth/logout', {}),
   list: (root, path) => request('api/' + root + '/list?' + qs({ path })),

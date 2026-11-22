@@ -31,7 +31,7 @@ body {
 .app-title {
   font-size: 18px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
   margin: 0; padding: 14px 24px; color: var(--muted);
-  display: flex; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
 }
 #panes { position: relative; flex: 1; min-height: 0; display: flex; padding: 0 24px 24px; }
 .pane {
@@ -171,7 +171,7 @@ body {
 .auth-error { color: var(--danger); min-height: 1.2em; margin-bottom: 10px; font-size: 15px; }
 .auth-submit { width: 100%; padding: 8px 16px; }
 .auth-submit:disabled { opacity: .6; cursor: default; }
-.auth-box { margin-left: auto; display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 15px; }
+.auth-box { justify-self: end; display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 15px; }
 .btn-small { padding: 3px 12px; font-size: 14px; }
 .dialog-wide { max-width: 640px; }
 .info-grid { display: grid; grid-template-columns: max-content 1fr; gap: 9px 16px; margin: 0 0 16px; }
@@ -186,3 +186,13 @@ body {
 .info-check.warn input { accent-color: var(--danger); }
 .row-btn.info { color: var(--accent); font-size: 19px; padding: 1px 6px; }
 .btn-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; margin-right: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.disk { display: flex; align-items: center; gap: 12px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 15px; color: var(--text); white-space: nowrap; }
+.disk[hidden] { display: none; }
+.disk-pct { font-weight: 600; }
+.disk-bar { position: relative; width: 150px; height: 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+.disk-fill { position: absolute; inset: 0 auto 0 0; background: var(--accent-strong); border-radius: 999px; transition: width .3s; }
+.disk.warn .disk-fill { background: #e0a43a; }
+.disk.crit .disk-fill { background: var(--danger); }
+.disk-free { color: var(--muted); }
+@media (max-width: 1100px) { .app-title { grid-template-columns: 1fr auto; } .disk { grid-column: 1 / -1; grid-row: 2; justify-content: center; } }

@@ -27,6 +27,7 @@ async function withBusy(label, fn) {
   } finally {
     clearTimeout(timer);
     busyEl.classList.remove('on');
+    refreshDisk(); // an action may have changed how much space is used
   }
 }
 
@@ -367,6 +368,45 @@ async function restoreFromHash() {
 
 window.addEventListener('popstate', restoreFromHash);
 
+// Disk usage of the library's filesystem, shown centred in the header: used/total pct% [bar] free.
+function fmtSize(n) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+  let v = n;
+  let u = 0;
+  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
+  return (u === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + ' ' + units[u];
+}
+
+async function refreshDisk() {
+  const el = $('disk');
+  try {
+    const d = await api.disk();
+    const pct = d.total > 0 ? Math.round((d.used / d.total) * 100) : 0;
+    el.textContent = '';
+    const used = document.createElement('span');
+    used.textContent = fmtSize(d.used) + ' / ' + fmtSize(d.total);
+    const p = document.createElement('span');
+    p.className = 'disk-pct';
+    p.textContent = pct + '%';
+    const bar = document.createElement('span');
+    bar.className = 'disk-bar';
+    const fill = document.createElement('span');
+    fill.className = 'disk-fill';
+    fill.style.width = Math.min(100, pct) + '%';
+    bar.appendChild(fill);
+    const free = document.createElement('span');
+    free.className = 'disk-free';
+    free.textContent = fmtSize(d.free) + ' free';
+    el.append(used, p, bar, free);
+    el.title = d.used.toLocaleString() + ' of ' + d.total.toLocaleString() + ' bytes used; ' + d.free.toLocaleString() + ' bytes free';
+    el.classList.toggle('warn', pct >= 80 && pct < 90);
+    el.classList.toggle('crit', pct >= 90);
+    el.hidden = false;
+  } catch (e) {
+    el.hidden = true; // unavailable (or signed out): just hide the meter
+  }
+}
+
 async function showAccount() {
   try {
     const s = await api.authStatus();
@@ -404,6 +444,8 @@ async function init() {
     toast(e.message);
   }
   showAccount();
+  refreshDisk();
+  setInterval(refreshDisk, 60000);
   await restoreFromHash();
 }
 init();
