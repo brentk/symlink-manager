@@ -1,0 +1,21 @@
+# Copy to docker-compose.yml and adjust the host path, then: docker compose up -d --build
+services:
+  symlink-manager:
+    build: .
+    container_name: symlink-manager
+    restart: unless-stopped
+    ports:
+      - "8080:8080"            # host:container (container listens on 8080)
+    environment:
+      # Paths as seen INSIDE the container.
+      SOURCE_DIR: /data/processing   # files being processed (nested in the library root is fine)
+      LIBRARY_DIR: /data             # root of the categorised library
+    volumes:
+      # Mount ONE parent directory that contains both the source and the library.
+      # Links are relative, so the layout under /data must match the host layout for the
+      # links to resolve outside the container; a single mount also keeps "replace link
+      # with target" a plain rename (separate mounts make directory moves fail).
+      - /path/to/data:/data
+    # Run as the user that owns the files on the host (find with: id -u; id -g).
+    # user: "1000:1000"
+    # No authentication yet: don't expose this port beyond a trusted network.
