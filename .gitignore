@@ -4,3 +4,6 @@ obj/
 .vs/
 
 testdata/
+
+# local compose file (copy of docker-compose.yml.example)
+/docker-compose.yml
