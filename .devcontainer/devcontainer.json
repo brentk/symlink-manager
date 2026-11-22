@@ -1,0 +1,20 @@
+{
+  "name": "Symlink Manager",
+  "image": "mcr.microsoft.com/devcontainers/dotnet:10.0",
+  "remoteEnv": {
+    "SOURCE_DIR": "/data/source",
+    "LIBRARY_DIR": "/data/library",
+    "ASPNETCORE_URLS": "http://0.0.0.0:5154"
+  },
+  // Test dirs live in the project (./testdata). Both are mounted under /data so
+  // relative symlinks look the same as in the production Docker layout.
+  "mounts": [
+    "source=${localWorkspaceFolder}/testdata/source,target=/data/source,type=bind",
+    "source=${localWorkspaceFolder}/testdata/library,target=/data/library,type=bind"
+  ],
+  "forwardPorts": [5154],
+  "customizations": {
+    "vscode": { "extensions": ["ms-dotnettools.csharp", "ms-dotnettools.csdevkit"] }
+  },
+  "postCreateCommand": "dotnet restore SymlinkManager.slnx"
+}

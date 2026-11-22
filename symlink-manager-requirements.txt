@@ -1,0 +1,34 @@
+I would like to make a web-based file-system / symbolic link manager. 
+
+# Puropse
+
+I have a directory (the "source" directory) that contains a number of files and directories that need to reside in this one source directory while they are being processed. However, before they're finished being processed, I would like to categorize them by placing them in another specific directory structures under a different directory (the "library" directory). Since I can't move them from the source to the library while they're being processed, I would need to create symlinks in the directory structure in the library directory to them in the source directory. I would like a web front end that allows me to create and manage these symlinks without needing to ssh in and manually manage them with bash commands.
+
+# Business Requirements:
+BR1. There will be a source directory and a library directory.
+BR2. You can list the files and subdirectories in source and library directories
+BR3. You can drill into subdirectories in source and library directories
+BR4. Source directories (and their subdirectories) will contain files or directories
+BR5. The library directories will contain files, directories, or symbolic links to files or directories in the source directory or it's subdirectories
+BR6. You can perform the following actions:
+	a. Navigate into and out of source subdirectories (you cannot now navigate out of the base source directory)
+	b. Navigate into and out of library subdirectories (you cannot now navigate out of the base library directory)
+	c. Create symbolic links in library directories to files or directories in the source directories
+	d. When creating symbolic links, you can choose the name of the link
+	e. You can replace existing symbolic links with their link target, renaming it to the same thing the symbolic link was named
+
+
+# UI Specs
+US1. Create a Web UI do interact with that API
+US2. The UI will have "panes", the left and right
+US3. the left pane will show the source directory navigation and listing interface and will initially show the contents of the base source directory defined in the API
+US4. the right pane will show the library directory navigation and listing interface and will initially show the contents of the base library directory defined in the API
+US5. You can drill into and out of subdirectories in both the source and library directories
+US6. If there is a symbolic link the currently open library directory to a file or directory in the currently open source directory, it will render a line connecting the two.
+US7. Files and directories in the source directory will have a badge indicating symbolic links exist for them in the library directory
+US8. Clicking on the badge on a file or directory in the source directory will navigate the library pane to the parent directory of that symbolic link (and thus rendering the line connecting them)
+US9. Files and directories in the library directory will have a badge indicating if they are a symbolic links (and not a regular file or directory)
+US10. Clicking on the badge on a file or directory in the library directory will navigate the source pane to the parent directory of that symbolic link's target (and thus rendering the line connecting them)
+US11. Dragging a file or directory from the source pane to the library pane will create a symbolic link in the library directory to that file in the source directory, prompting the user to enter a name for the symbolic link
+US12. The rendred line connecting the symbolic links to their target will have an arrow icon in the middle of it
+US13. When you click on that arrow the link target file or directory will be moved from it's location in the source direcotry to the locaton of the symbolic link, with the same name as the symbolic link, effectively repalcing the symbolic link with the file or directory it was targeting.

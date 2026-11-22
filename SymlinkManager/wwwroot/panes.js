@@ -1,0 +1,162 @@
+// A Pane shows one root (source|library): breadcrumb, up button and a list.
+import { api } from './api.js';
+
+export function parentOf(path) {
+  const i = path.lastIndexOf('/');
+  return i < 0 ? '' : path.slice(0, i);
+}
+
+export function crumbs(path) {
+  const parts = path === '' ? [] : path.split('/');
+  const out = [{ label: '', path: '' }];
+  let acc = '';
+  for (const p of parts) {
+    acc = acc === '' ? p : acc + '/' + p;
+    out.push({ label: p, path: acc });
+  }
+  return out;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+export class Pane {
+  // opts: root, title, element, onChange(), onError(msg), onSourceBadge(entry, badgeEl),
+  //       onLibraryBadge(entry), draggableRows
+  constructor(opts) {
+    this.opts = opts;
+    this.root = opts.root;
+    this.path = '';
+    this.rows = new Map();
+    this.loadSeq = 0;
+
+    const host = opts.element;
+    host.textContent = '';
+    this.header = el('div', 'pane-header');
+    this.titleEl = el('div', 'pane-title', opts.title);
+    this.upBtn = el('button', 'up-btn', '↑ Up');
+    this.upBtn.type = 'button';
+    this.upBtn.addEventListener('click', () => {
+      if (this.path !== '') this.load(parentOf(this.path));
+    });
+    this.crumbEl = el('div', 'breadcrumb');
+    const top = el('div', 'pane-top');
+    top.appendChild(this.titleEl);
+    top.appendChild(this.upBtn);
+    this.header.appendChild(top);
+    this.header.appendChild(this.crumbEl);
+    this.listEl = el('div', 'list');
+    this.listEl.addEventListener('scroll', () => opts.onChange());
+    host.appendChild(this.header);
+    host.appendChild(this.listEl);
+  }
+
+  rowFor(path) {
+    return this.rows.get(path) || null;
+  }
+
+  async load(path) {
+    const seq = ++this.loadSeq;
+    let data;
+    try {
+      data = await api.list(this.root, path);
+    } catch (e) {
+      this.opts.onError(e.message);
+      return false;
+    }
+    if (seq !== this.loadSeq) return false;
+    this.path = data.path || '';
+    this.render(data);
+    this.opts.onChange(true);
+    return true;
+  }
+
+  reload() {
+    return this.load(this.path);
+  }
+
+  renderCrumbs() {
+    this.crumbEl.textContent = '';
+    const list = crumbs(this.path);
+    list.forEach((c, i) => {
+      const b = el('button', 'crumb', i === 0 ? '/' : c.label);
+      b.type = 'button';
+      if (i === list.length - 1) b.disabled = true;
+      b.addEventListener('click', () => this.load(c.path));
+      this.crumbEl.appendChild(b);
+      if (i > 0 && i < list.length - 1) this.crumbEl.appendChild(el('span', 'sep', '/'));
+    });
+    this.upBtn.disabled = this.path === '';
+  }
+
+  render(data) {
+    this.renderCrumbs();
+    this.listEl.textContent = '';
+    this.rows = new Map();
+    this.listEl.scrollTop = 0;
+    if (data.entries.length === 0) this.listEl.appendChild(el('div', 'empty', '(empty)'));
+    for (const entry of data.entries) {
+      const row = this.makeRow(entry);
+      this.rows.set(entry.path, row);
+      this.listEl.appendChild(row);
+    }
+  }
+
+  makeRow(entry) {
+    const isLibrary = this.root === 'library';
+    const drillable = entry.isDirectory && !(isLibrary && entry.isSymlink);
+    const row = el('div', 'row');
+    row.dataset.path = entry.path;
+    if (drillable) row.classList.add('dir');
+    if (entry.isDirectory) row.classList.add('is-dir');
+    if (entry.isSymlink) row.classList.add('symlink');
+
+    row.appendChild(el('span', 'icon', entry.isDirectory ? '📁' : '📄'));
+    const name = el('span', 'name', entry.name);
+    name.title = entry.name;
+    row.appendChild(name);
+
+    if (isLibrary && entry.isSymlink) {
+      const t = entry.target;
+      const broken = !t || !t.exists;
+      if (broken) row.classList.add('broken');
+      const badge = el('button', 'badge', '🔗');
+      badge.type = 'button';
+      badge.title = broken
+        ? 'Broken link' + (entry.linkTarget ? ' -> ' + entry.linkTarget : '')
+        : 'Symbolic link -> ' + t.path + ' (click to show target)';
+      badge.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.opts.onLibraryBadge(entry);
+      });
+      row.appendChild(badge);
+    } else if (!isLibrary && entry.linkCount > 0) {
+      const badge = el('button', 'badge', '🔗 ' + entry.linkCount);
+      badge.type = 'button';
+      badge.title = entry.linkCount + ' symbolic link(s) in library (click to show)';
+      badge.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.opts.onSourceBadge(entry, badge);
+      });
+      row.appendChild(badge);
+    }
+
+    if (drillable) {
+      row.addEventListener('click', () => this.load(entry.path));
+    }
+    if (!isLibrary) {
+      row.draggable = true;
+      row.addEventListener('dragstart', (ev) => {
+        ev.dataTransfer.setData('text/plain', entry.path);
+        ev.dataTransfer.effectAllowed = 'link';
+        this.opts.onDragStart(entry);
+      });
+      row.addEventListener('dragend', () => this.opts.onDragEnd());
+    }
+    return row;
+  }
+}

@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+.git
+.gitignore
+scripts/
+SymlinkManager.Tests/
+README.md
+Dockerfile

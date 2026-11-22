@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SymlinkManager.Tests/SymlinkManager.Tests.csproj" />
+  <Project Path="SymlinkManager/SymlinkManager.csproj" />
+</Solution>
