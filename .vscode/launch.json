@@ -9,8 +9,8 @@
       "program": "${workspaceFolder}/SymlinkManager/bin/Debug/net10.0/SymlinkManager.dll",
       "cwd": "${workspaceFolder}/SymlinkManager",
       "env": {
-        "SOURCE_DIR": "/data/source",
-        "LIBRARY_DIR": "/data/library",
+        "SOURCE_DIR": "/data/processing",
+        "LIBRARY_DIR": "/data",
         "ASPNETCORE_URLS": "http://0.0.0.0:5154"
       },
       "stopAtEntry": false

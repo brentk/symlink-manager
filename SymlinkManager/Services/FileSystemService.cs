@@ -11,7 +11,18 @@ public class FileSystemService
     {
         Source = new PathResolver(sourceDir);
         Library = new PathResolver(libraryDir);
+        // When the source directory lives inside the library directory, the source folder is
+        // excluded from the library view and from the link scan (it is the pool of files being
+        // processed, not part of the categorised library).
+        if (Source.RootPath != Library.RootPath && Library.IsLexicallyInside(Source.RootPath))
+            _excluded = Library.ToVirtual(Source.RootPath);
     }
+
+    private readonly string? _excluded; // library-virtual path of the source dir, if nested
+
+    private bool IsExcluded(string libVirtual) =>
+        _excluded != null && (libVirtual == _excluded ||
+            libVirtual.StartsWith(_excluded + "/", StringComparison.Ordinal));
 
     public ConfigResult GetConfig() =>
         new(Path.GetFileName(Source.RootPath), Path.GetFileName(Library.RootPath));
@@ -20,26 +31,41 @@ public class FileSystemService
     {
         var resolver = rootName == "source" ? Source : Library;
         var vpath = PathResolver.Normalize(path);
+        if (rootName != "source" && IsExcluded(vpath)) throw new ServiceException(404, "Directory not found.");
         var real = resolver.Resolve(vpath);
         if (!Directory.Exists(real)) throw new ServiceException(404, "Directory not found.");
 
         Dictionary<string, int>? counts = null;
+        // Directories with a link somewhere beneath them (source: a link targets something inside;
+        // library: a symlink lives inside). Derived from the single library scan.
+        HashSet<string> containing = new();
+        var infos = new DirectoryInfo(real).EnumerateFileSystemInfos().ToList();
         if (rootName == "source")
         {
             counts = new();
             foreach (var l in ScanLibrary())
-                if (l.SourceVirtual != null) counts[l.SourceVirtual] = counts.GetValueOrDefault(l.SourceVirtual) + 1;
+            {
+                if (l.SourceVirtual == null) continue;
+                counts[l.SourceVirtual] = counts.GetValueOrDefault(l.SourceVirtual) + 1;
+                AddAncestors(containing, l.SourceVirtual);
+            }
+        }
+        else if (infos.Any(i => i is DirectoryInfo && i.LinkTarget == null))
+        {
+            foreach (var l in ScanLibrary()) AddAncestors(containing, l.LibraryPath);
         }
 
         var entries = new List<Entry>();
-        foreach (var info in new DirectoryInfo(real).EnumerateFileSystemInfos())
+        foreach (var info in infos)
         {
             var isLink = info.LinkTarget != null;
             bool isDir = isLink ? Directory.Exists(info.FullName) : info is DirectoryInfo;
             var epath = vpath == "" ? info.Name : vpath + "/" + info.Name;
+            if (rootName != "source" && epath == _excluded) continue; // hide the nested source dir
             var entry = new Entry(info.Name, epath, isDir, isLink, info.LinkTarget);
             if (counts != null) entry = entry with { LinkCount = counts.GetValueOrDefault(epath) };
             else if (isLink) entry = entry with { Target = TargetFor(info.FullName, info.LinkTarget!) };
+            if (!isLink && isDir && containing.Contains(epath)) entry = entry with { ContainsLinks = true };
             entries.Add(entry);
         }
         entries.Sort((a, b) => a.IsDirectory != b.IsDirectory
@@ -54,6 +80,13 @@ public class FileSystemService
             parent = i < 0 ? "" : vpath[..i];
         }
         return new ListResult(rootName, vpath, parent, entries);
+    }
+
+    /// <summary>Adds every strict ancestor directory of a virtual path ("a/b/c" -> "a", "a/b").</summary>
+    private static void AddAncestors(HashSet<string> set, string vpath)
+    {
+        for (var i = vpath.LastIndexOf('/'); i > 0; i = vpath.LastIndexOf('/', i - 1))
+            set.Add(vpath[..i]);
     }
 
     private record LinkRec(string FullPath, string LibraryPath, string LibraryParent, string Name, string? SourceFull, string? SourceVirtual);
@@ -89,6 +122,7 @@ public class FileSystemService
             foreach (var info in items)
             {
                 var vpath = vdir == "" ? info.Name : vdir + "/" + info.Name;
+                if (vpath == _excluded) continue; // don't scan the nested source dir
                 if (info.LinkTarget != null)
                 {
                     var full = ResolveInSource(info.FullName, info.LinkTarget);
@@ -106,6 +140,7 @@ public class FileSystemService
         var srcV = PathResolver.Normalize(sourcePath);
         var libV = PathResolver.Normalize(libraryPath);
         Source.Resolve(srcV);
+        if (IsExcluded(libV)) throw new ServiceException(404, "Directory not found.");
         var libReal = Library.Resolve(libV);
         if (!Directory.Exists(libReal)) throw new ServiceException(404, "Directory not found.");
         var result = new List<LinkPair>();
@@ -145,6 +180,7 @@ public class FileSystemService
             throw new ServiceException(400, "Source path not found.");
 
         var libVirtual = PathResolver.Normalize(libraryDir);
+        if (IsExcluded(libVirtual)) throw new ServiceException(400, "Library directory not found.");
         var libReal = Library.Resolve(libVirtual);
         if (!Directory.Exists(libReal)) throw new ServiceException(400, "Library directory not found.");
 
@@ -163,7 +199,7 @@ public class FileSystemService
     public Entry Replace(string? libraryPath)
     {
         var libVirtual = PathResolver.Normalize(libraryPath);
-        if (libVirtual == "") throw new ServiceException(400, "Not a symlink.");
+        if (libVirtual == "" || IsExcluded(libVirtual)) throw new ServiceException(400, "Not a symlink.");
         var linkPath = Library.Resolve(libVirtual, allowFinalSymlink: true);
         var linkInfo = new FileInfo(linkPath);
         if (linkInfo.LinkTarget == null) throw new ServiceException(400, "Not a symlink.");

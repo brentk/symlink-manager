@@ -45,4 +45,3 @@ There is **no authentication**. The app can create, move, and delete entries in 
 directories. Do not expose it publicly; bind to localhost or put it behind an authenticating
 reverse proxy. Paths are confined to the two roots (traversal and escaping symlinks are rejected),
 and existing entries are never overwritten (collisions return 409).
-# symlink-manager

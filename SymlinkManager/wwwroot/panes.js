@@ -145,6 +145,16 @@ export class Pane {
       row.appendChild(badge);
     }
 
+    // Faded indicator: a folder that isn't linked itself but has links somewhere beneath it.
+    // Not a button, so clicking the row still drills into the folder.
+    if (entry.containsLinks) {
+      const hint = el('span', 'badge-faded', '🔗');
+      hint.title = isLibrary
+        ? 'Contains symbolic links'
+        : 'Contains items that are linked from the library';
+      row.appendChild(hint);
+    }
+
     if (drillable) {
       row.addEventListener('click', () => this.load(entry.path));
     }

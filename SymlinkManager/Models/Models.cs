@@ -7,6 +7,8 @@ public record Entry(string Name, string Path, bool IsDirectory, bool IsSymlink, 
     public int? LinkCount { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public TargetInfo? Target { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ContainsLinks { get; init; }
 }
 public record LinkPair(string LibraryPath, string SourcePath);
 public record SourceLink(string LibraryPath, string LibraryParent, string Name);

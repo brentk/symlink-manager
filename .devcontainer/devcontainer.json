@@ -2,15 +2,14 @@
   "name": "Symlink Manager",
   "image": "mcr.microsoft.com/devcontainers/dotnet:10.0",
   "remoteEnv": {
-    "SOURCE_DIR": "/data/source",
-    "LIBRARY_DIR": "/data/library",
+    "SOURCE_DIR": "/data/processing",
+    "LIBRARY_DIR": "/data",
     "ASPNETCORE_URLS": "http://0.0.0.0:5154"
   },
-  // Test dirs live in the project (./testdata). Both are mounted under /data so
-  // relative symlinks look the same as in the production Docker layout.
+  // Test data lives in ./testdata/data and is mounted at /data. The source dir (processing)
+  // sits inside the library root (/data), so relative links match the host layout.
   "mounts": [
-    "source=${localWorkspaceFolder}/testdata/source,target=/data/source,type=bind",
-    "source=${localWorkspaceFolder}/testdata/library,target=/data/library,type=bind"
+    "source=${localWorkspaceFolder}/testdata/data,target=/data,type=bind"
   ],
   "forwardPorts": [5154],
   "customizations": {
