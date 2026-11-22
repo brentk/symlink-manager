@@ -1,19 +1,41 @@
 // Pure geometry helpers plus SVG drawing for connector lines.
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// Cubic bezier from (x1,y1) to (x2,y2) with horizontal tangents.
-export function curvePath(x1, y1, x2, y2) {
+// Smooth S-curve from (x1,y1) to (x2,y2) that passes horizontally through (mx,my), the arrow's
+// position. With my at the natural midpoint this is an ordinary S; when the arrow is nudged
+// to avoid another arrow, the line bends to follow it.
+export function curvePath(x1, y1, x2, y2, my) {
   const mx = (x1 + x2) / 2;
-  return 'M ' + x1 + ' ' + y1 + ' C ' + mx + ' ' + y1 + ', ' + mx + ' ' + y2 + ', ' + x2 + ' ' + y2;
-}
-
-// Midpoint of that curve (t = 0.5 is exactly the average of endpoints).
-export function midpoint(x1, y1, x2, y2) {
-  return { x: (x1 + x2) / 2, y: (y1 + y2) / 2 };
+  const a = (x1 + mx) / 2, b = (mx + x2) / 2;
+  return 'M ' + x1 + ' ' + y1 +
+    ' C ' + a + ' ' + y1 + ', ' + a + ' ' + my + ', ' + mx + ' ' + my +
+    ' C ' + b + ' ' + my + ', ' + b + ' ' + y2 + ', ' + x2 + ' ' + y2;
 }
 
 export function inView(y, top, bottom) {
   return y >= top && y <= bottom;
+}
+
+// Arrows all sit at the same x (the middle of the gutter), so only their y can differ.
+// Given each arrow's preferred y, returns y values at least `gap` apart that stay as close as
+// possible to the preferred ones (overlapping groups are spread out around their average).
+export function spreadArrows(preferred, gap) {
+  const order = preferred.map((y, i) => i).sort((a, b) => preferred[a] - preferred[b]);
+  const clusters = [];
+  const startOf = (c) => c.items.reduce((s, i, k) => s + preferred[i] - k * gap, 0) / c.items.length;
+  for (const i of order) {
+    let cur = { items: [i] };
+    cur.start = startOf(cur);
+    while (clusters.length && cur.start < clusters[clusters.length - 1].start + clusters[clusters.length - 1].items.length * gap) {
+      const prev = clusters.pop();
+      cur = { items: prev.items.concat(cur.items) };
+      cur.start = startOf(cur);
+    }
+    clusters.push(cur);
+  }
+  const out = new Array(preferred.length);
+  for (const c of clusters) c.items.forEach((i, k) => { out[i] = c.start + k * gap; });
+  return out;
 }
 
 function svgEl(name, attrs) {
@@ -29,6 +51,9 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow) {
   const c = container.getBoundingClientRect();
   const sl = srcPane.listEl.getBoundingClientRect();
   const ll = libPane.listEl.getBoundingClientRect();
+  const x1 = sl.right - c.left;
+  const x2 = ll.left - c.left;
+  const lines = [];
   for (const pair of pairs) {
     const sRow = srcPane.rowFor(pair.sourcePath);
     const lRow = libPane.rowFor(pair.libraryPath);
@@ -38,14 +63,13 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow) {
     const sy = sr.top + sr.height / 2;
     const ly = lr.top + lr.height / 2;
     if (!inView(sy, sl.top, sl.bottom) || !inView(ly, ll.top, ll.bottom)) continue;
-    const x1 = sl.right - c.left;
-    const x2 = ll.left - c.left;
-    const y1 = sy - c.top;
-    const y2 = ly - c.top;
+    lines.push({ pair, y1: sy - c.top, y2: ly - c.top });
+  }
+  const ys = spreadArrows(lines.map((l) => (l.y1 + l.y2) / 2), 26);
+  lines.forEach(({ pair, y1, y2 }, i) => {
     const g = svgEl('g', { class: 'link-line' });
-    g.appendChild(svgEl('path', { d: curvePath(x1, y1, x2, y2), class: 'line-path' }));
-    const m = midpoint(x1, y1, x2, y2);
-    const arrow = svgEl('g', { class: 'arrow', transform: 'translate(' + m.x + ',' + m.y + ')' });
+    g.appendChild(svgEl('path', { d: curvePath(x1, y1, x2, y2, ys[i]), class: 'line-path' }));
+    const arrow = svgEl('g', { class: 'arrow', transform: 'translate(' + (x1 + x2) / 2 + ',' + ys[i] + ')' });
     const title = svgEl('title', {});
     title.textContent = 'Replace link with its target (move target here)';
     arrow.appendChild(title);
@@ -57,5 +81,5 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow) {
     });
     g.appendChild(arrow);
     svg.appendChild(g);
-  }
+  });
 }
