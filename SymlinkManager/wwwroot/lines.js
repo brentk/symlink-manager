@@ -65,7 +65,7 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow) {
     if (!inView(sy, sl.top, sl.bottom) || !inView(ly, ll.top, ll.bottom)) continue;
     lines.push({ pair, y1: sy - c.top, y2: ly - c.top });
   }
-  const ys = spreadArrows(lines.map((l) => (l.y1 + l.y2) / 2), 26);
+  const ys = spreadArrows(lines.map((l) => (l.y1 + l.y2) / 2), 34);
   lines.forEach(({ pair, y1, y2 }, i) => {
     const g = svgEl('g', { class: 'link-line' });
     g.appendChild(svgEl('path', { d: curvePath(x1, y1, x2, y2, ys[i]), class: 'line-path' }));
@@ -73,8 +73,8 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow) {
     const title = svgEl('title', {});
     title.textContent = 'Replace link with its target (move target here)';
     arrow.appendChild(title);
-    arrow.appendChild(svgEl('circle', { r: 10, class: 'arrow-bg' }));
-    arrow.appendChild(svgEl('polygon', { points: '-4,-5 6,0 -4,5', class: 'arrow-head' }));
+    arrow.appendChild(svgEl('circle', { r: 13, class: 'arrow-bg' }));
+    arrow.appendChild(svgEl('polygon', { points: '-5,-6.5 8,0 -5,6.5', class: 'arrow-head' }));
     arrow.addEventListener('click', (ev) => {
       ev.stopPropagation();
       onArrow(pair);
