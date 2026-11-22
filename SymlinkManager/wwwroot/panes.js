@@ -46,13 +46,35 @@ export class Pane {
     this.crumbEl = el('div', 'breadcrumb');
     const top = el('div', 'pane-top');
     top.appendChild(this.titleEl);
-    top.appendChild(this.upBtn);
+    const actions = el('div', 'pane-actions');
+    if (opts.onNewFolder) {
+      this.newBtn = el('button', 'up-btn', '＋ New folder');
+      this.newBtn.type = 'button';
+      this.newBtn.addEventListener('click', () => opts.onNewFolder(this.path));
+      actions.appendChild(this.newBtn);
+    }
+    actions.appendChild(this.upBtn);
+    top.appendChild(actions);
     this.header.appendChild(top);
     this.header.appendChild(this.crumbEl);
     this.listEl = el('div', 'list');
     this.listEl.addEventListener('scroll', () => opts.onChange());
     host.appendChild(this.header);
     host.appendChild(this.listEl);
+
+    // Spinner overlay shown while a listing is loading (after a short delay to avoid flicker).
+    this.host = host;
+    this.spinTimer = null;
+    const overlay = el('div', 'spinner-overlay');
+    overlay.appendChild(el('div', 'spinner'));
+    overlay.appendChild(el('div', 'spinner-label', 'Loading…'));
+    host.appendChild(overlay);
+  }
+
+  setLoading(on) {
+    clearTimeout(this.spinTimer);
+    if (on) this.spinTimer = setTimeout(() => this.host.classList.add('loading'), 150);
+    else this.host.classList.remove('loading');
   }
 
   rowFor(path) {
@@ -61,14 +83,17 @@ export class Pane {
 
   async load(path) {
     const seq = ++this.loadSeq;
+    this.setLoading(true);
     let data;
     try {
       data = await api.list(this.root, path);
     } catch (e) {
+      if (seq === this.loadSeq) this.setLoading(false);
       this.opts.onError(e.message);
       return false;
     }
-    if (seq !== this.loadSeq) return false;
+    if (seq !== this.loadSeq) return false; // a newer load owns the spinner now
+    this.setLoading(false);
     this.path = data.path || '';
     this.render(data);
     this.opts.onChange(true);

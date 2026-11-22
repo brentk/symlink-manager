@@ -16,6 +16,7 @@ public record ListResult(string Root, string Path, string? Parent, List<Entry> E
 public record ConfigResult(string SourceName, string LibraryName);
 public record CreateLinkRequest(string? SourcePath, string? LibraryDir, string? Name);
 public record ReplaceRequest(string? LibraryPath);
+public record CreateFolderRequest(string? LibraryDir, string? Name);
 public record ErrorResult(string Error);
 
 public class ServiceException(int status, string message) : Exception(message)

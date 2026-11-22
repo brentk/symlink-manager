@@ -17,8 +17,11 @@ string Require(string env, string key)
 }
 
 FileSystemService fs;
-try { fs = new FileSystemService(Require("SOURCE_DIR", "SymlinkManager:SourceDir"), Require("LIBRARY_DIR", "SymlinkManager:LibraryDir")); }
+var ttlSeconds = double.TryParse(Get("SCAN_CACHE_SECONDS", "SymlinkManager:ScanCacheSeconds"),
+    System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ttl) && ttl >= 0 ? ttl : 60;
+try { fs = new FileSystemService(Require("SOURCE_DIR", "SymlinkManager:SourceDir"), Require("LIBRARY_DIR", "SymlinkManager:LibraryDir"), TimeSpan.FromSeconds(ttlSeconds)); }
 catch (InvalidOperationException e) { Console.Error.WriteLine(e.Message); return 1; }
+fs.WarmUp(); // start the first library scan now, in the background
 
 builder.Services.AddSingleton(fs);
 var app = builder.Build();
@@ -66,6 +69,11 @@ api.MapPost("/links",(FileSystemService s, CreateLinkRequest r) =>
 {
     var e = s.CreateLink(r.SourcePath, r.LibraryDir, r.Name);
     return Results.Created($"/api/library/list?path={Uri.EscapeDataString(r.LibraryDir ?? "")}", e);
+});
+api.MapPost("/library/folders", (FileSystemService s, CreateFolderRequest r) =>
+{
+    var e = s.CreateFolder(r.LibraryDir, r.Name);
+    return Results.Created($"/api/library/list?path={Uri.EscapeDataString(e.Path)}", e);
 });
 api.MapPost("/links/replace", (FileSystemService s, ReplaceRequest r) => s.Replace(r.LibraryPath));
 

@@ -11,6 +11,7 @@ file" (moves the target from source into the library and re-points other links).
 |---|---|
 | `SOURCE_DIR` | Existing directory holding the real files (also `SymlinkManager:SourceDir`) |
 | `LIBRARY_DIR` | Existing directory where links live (also `SymlinkManager:LibraryDir`) |
+| `SCAN_CACHE_SECONDS` | Optional (default 60; also `SymlinkManager:ScanCacheSeconds`). Link counts and the faded "contains links" icons need a scan of the whole library, which is slow on big or slow disks (e.g. USB). The scan is cached and refreshed in the background after this many seconds; `0` disables caching. Links changed outside the app can take up to this long to show |
 | `ASPNETCORE_URLS` | Listen address, e.g. `http://localhost:5000` |
 
 Both can also be set in `appsettings.json` (`SymlinkManager:SourceDir` /

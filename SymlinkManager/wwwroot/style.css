@@ -40,9 +40,31 @@ body {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
   overflow: hidden; box-shadow: 0 8px 28px rgba(0,0,0,.35);
 }
+.pane { position: relative; }
+.spinner-overlay {
+  position: absolute; inset: 0; z-index: 5; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 12px;
+  background: rgba(15, 17, 21, .6); backdrop-filter: blur(1px);
+}
+.pane.loading .spinner-overlay { display: flex; }
+.spinner {
+  width: 36px; height: 36px; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--accent);
+  animation: spin .8s linear infinite;
+}
+.spinner-label { color: var(--muted); font-size: 13px; }
+#busy {
+  position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 14px;
+  background: rgba(10, 12, 16, .7); backdrop-filter: blur(2px);
+}
+#busy.on { display: flex; }
+#busy-label { color: var(--text); font-size: 14px; text-align: center; max-width: 360px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .gutter { flex: 0 0 140px; }
 .pane-header { padding: 12px 14px 10px; border-bottom: 1px solid var(--border); background: var(--panel-head); }
 .pane-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.pane-actions { display: flex; gap: 6px; }
 .pane-title { font-weight: 600; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); }
 .up-btn, .crumb, .popup button {
   font: inherit; color: var(--text); cursor: pointer;

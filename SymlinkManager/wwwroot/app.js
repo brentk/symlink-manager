@@ -12,6 +12,23 @@ let pairs = [];
 let linkSeq = 0;
 let rafPending = false;
 
+// Full-page busy overlay (spinner + message) for actions that change files; it blocks clicks
+// until the action finishes. Shown after a short delay so instant actions don't flash it.
+const busyEl = $('busy');
+const busyLabel = $('busy-label');
+async function withBusy(label, fn) {
+  const timer = setTimeout(() => {
+    busyLabel.textContent = label;
+    busyEl.classList.add('on');
+  }, 150);
+  try {
+    return await fn();
+  } finally {
+    clearTimeout(timer);
+    busyEl.classList.remove('on');
+  }
+}
+
 function toast(msg, kind) {
   const t = document.createElement('div');
   t.className = 'toast ' + (kind || 'error');
@@ -95,13 +112,15 @@ async function onArrow(pair) {
   const msg = 'Move "' + pair.sourcePath + '" from the source directory to "' + pair.libraryPath +
     '", replacing the symbolic link?';
   if (!window.confirm(msg)) return;
-  try {
-    await api.replace(pair.libraryPath);
-    toast('Link replaced by its target.', 'info');
-  } catch (e) {
-    toast(e.message);
-  }
-  await Promise.all([srcPane.reload(), libPane.reload()]);
+  await withBusy("Replacing link with its target\u2026 this can take a while on slow drives", async () => {
+    try {
+      await api.replace(pair.libraryPath);
+      toast("Link replaced by its target.", "info");
+    } catch (e) {
+      toast(e.message);
+    }
+    await Promise.all([srcPane.reload(), libPane.reload()]);
+  });
 }
 
 async function onDrop(ev) {
@@ -116,13 +135,29 @@ async function onDrop(ev) {
   if (row && row.classList.contains('dir')) dir = row.dataset.path;
   const name = window.prompt('Name for the new symbolic link in "/' + dir + '":', defaultName);
   if (name == null) return;
-  try {
-    await api.createLink(sourcePath, dir, name.trim());
-    toast('Link created.', 'info');
-  } catch (e) {
-    toast(e.message);
-  }
-  await Promise.all([srcPane.reload(), libPane.reload()]);
+  await withBusy('Creating link…', async () => {
+    try {
+      await api.createLink(sourcePath, dir, name.trim());
+      toast('Link created.', 'info');
+    } catch (e) {
+      toast(e.message);
+    }
+    await Promise.all([srcPane.reload(), libPane.reload()]);
+  });
+}
+
+async function onNewFolder(dir) {
+  const name = window.prompt('Name for the new folder in "/' + dir + '":', '');
+  if (name == null || name.trim() === '') return;
+  await withBusy('Creating folder…', async () => {
+    try {
+      await api.createFolder(dir, name.trim());
+      toast('Folder created.', 'info');
+    } catch (e) {
+      toast(e.message);
+    }
+    await libPane.reload();
+  });
 }
 
 let dropRow = null;
@@ -157,7 +192,7 @@ const srcPane = new Pane({
 });
 const libPane = new Pane({
   root: 'library', title: 'Library', element: $('right'),
-  onChange, onError: toast, onLibraryBadge,
+  onChange, onError: toast, onLibraryBadge, onNewFolder,
 });
 
 window.addEventListener('resize', scheduleRedraw);

@@ -7,8 +7,19 @@ public class FileSystemService
     public PathResolver Source { get; }
     public PathResolver Library { get; }
 
-    public FileSystemService(string sourceDir, string libraryDir)
+    // Scan cache. The library-wide scan is slow on big/slow disks, so with a TTL > 0 results are
+    // cached: always served from the cache once it exists, and refreshed in the background once
+    // older than the TTL. TTL zero (the default) disables caching: every call scans synchronously.
+    private readonly TimeSpan _cacheTtl;
+    private readonly object _cacheLock = new();
+    private List<LinkRec>? _cache;
+    private DateTime _cacheTime;
+    private Task<List<LinkRec>>? _inflight;
+    private int _gen; // bumped by mutations so an in-flight scan that predates them is discarded
+
+    public FileSystemService(string sourceDir, string libraryDir, TimeSpan? scanCacheTtl = null)
     {
+        _cacheTtl = scanCacheTtl ?? TimeSpan.Zero;
         Source = new PathResolver(sourceDir);
         Library = new PathResolver(libraryDir);
         // When the source directory lives inside the library directory, the source folder is
@@ -110,8 +121,65 @@ public class FileSystemService
         return new TargetInfo(v, exists, isDir, parent);
     }
 
+    /// <summary>Starts a background scan so the first request doesn't pay for it (no-op without a cache).</summary>
+    public void WarmUp()
+    {
+        if (_cacheTtl <= TimeSpan.Zero) return;
+        lock (_cacheLock) StartRefreshLocked();
+    }
+
+    /// <summary>Library link scan, via the cache when enabled. fresh=true waits for a new scan.</summary>
+    private List<LinkRec> ScanLibrary(bool fresh = false)
+    {
+        if (_cacheTtl <= TimeSpan.Zero) return ScanLibraryUncached();
+        Task<List<LinkRec>> task;
+        lock (_cacheLock)
+        {
+            if (!fresh && _cache != null)
+            {
+                if (DateTime.UtcNow - _cacheTime >= _cacheTtl) StartRefreshLocked(); // stale: refresh behind the scenes
+                return _cache;
+            }
+            task = StartRefreshLocked();
+        }
+        return task.GetAwaiter().GetResult();
+    }
+
+    // Must be called with _cacheLock held. Single-flight: concurrent callers share one scan.
+    private Task<List<LinkRec>> StartRefreshLocked()
+    {
+        if (_inflight != null) return _inflight;
+        var gen = _gen;
+        var t = Task.Run(() =>
+        {
+            var result = ScanLibraryUncached();
+            lock (_cacheLock)
+            {
+                if (gen == _gen) { _cache = result; _cacheTime = DateTime.UtcNow; }
+            }
+            return result;
+        });
+        _inflight = t;
+        t.ContinueWith(_ => { lock (_cacheLock) { if (_inflight == t) _inflight = null; } },
+            TaskScheduler.Default);
+        return t;
+    }
+
+    /// <summary>Applies a change to the cached scan (copy-on-write) so the UI sees it immediately.</summary>
+    private void CacheMutate(Func<List<LinkRec>, List<LinkRec>> change, bool expire)
+    {
+        if (_cacheTtl <= TimeSpan.Zero) return;
+        lock (_cacheLock)
+        {
+            _gen++; // any scan already running predates this change: don't let it overwrite the cache
+            if (_cache == null) return;
+            _cache = change(_cache);
+            if (expire) _cacheTime = DateTime.MinValue; // next request triggers a background rescan
+        }
+    }
+
     /// <summary>Recursively list all symlinks in the library without following symlinked dirs.</summary>
-    private List<LinkRec> ScanLibrary()
+    private List<LinkRec> ScanLibraryUncached()
     {
         var result = new List<LinkRec>();
         void Walk(string dir, string vdir)
@@ -170,6 +238,24 @@ public class FileSystemService
             throw new ServiceException(400, "Invalid link name.");
     }
 
+    public Entry CreateFolder(string? libraryDir, string? name)
+    {
+        ValidateName(name);
+        var libVirtual = PathResolver.Normalize(libraryDir);
+        if (IsExcluded(libVirtual)) throw new ServiceException(400, "Library directory not found.");
+        var libReal = Library.Resolve(libVirtual);
+        if (!Directory.Exists(libReal) || new DirectoryInfo(libReal).LinkTarget != null)
+            throw new ServiceException(400, "Library directory not found.");
+
+        var path = Path.Combine(libReal, name!);
+        if (File.Exists(path) || Directory.Exists(path) || new FileInfo(path).LinkTarget != null)
+            throw new ServiceException(409, "An entry with that name already exists.");
+        try { Directory.CreateDirectory(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { throw new ServiceException(409, "Could not create folder: " + e.Message); }
+        return new Entry(name!, libVirtual == "" ? name! : libVirtual + "/" + name, true, false, null);
+    }
+
     public Entry CreateLink(string? sourcePath, string? libraryDir, string? name)
     {
         ValidateName(name);
@@ -193,7 +279,11 @@ public class FileSystemService
         catch (IOException e) { throw new ServiceException(409, e.Message); }
 
         var isDir = Directory.Exists(linkPath);
-        return new Entry(name!, libVirtual == "" ? name! : libVirtual + "/" + name, isDir, true, relative);
+        var libPath = libVirtual == "" ? name! : libVirtual + "/" + name;
+        var srcFull = ResolveInSource(linkPath, relative);
+        var rec = new LinkRec(linkPath, libPath, libVirtual, name!, srcFull, srcFull == null ? null : Source.ToVirtual(srcFull));
+        CacheMutate(c => new List<LinkRec>(c) { rec }, expire: false);
+        return new Entry(name!, libPath, isDir, true, relative);
     }
 
     public Entry Replace(string? libraryPath)
@@ -217,7 +307,8 @@ public class FileSystemService
             throw new ServiceException(400, "Link target is itself a symlink.");
 
         var saved = linkInfo.LinkTarget;
-        var others = ScanLibrary().Where(l => l.SourceFull != null && l.FullPath != linkPath &&
+        // Fresh scan (not cached): re-pointing must see every link, including ones made outside the app.
+        var others = ScanLibrary(fresh: true).Where(l => l.SourceFull != null && l.FullPath != linkPath &&
             (l.SourceFull == target || l.SourceFull.StartsWith(target + Path.DirectorySeparatorChar, StringComparison.Ordinal))).ToList();
         try
         {
@@ -238,6 +329,11 @@ public class FileSystemService
             File.Delete(l.FullPath);
             File.CreateSymbolicLink(l.FullPath, rel);
         }
+        // The replaced link is gone; re-pointed links now target the library, not the source.
+        var repointed = others.Select(o => o.FullPath).ToHashSet();
+        CacheMutate(c => c.Where(r => r.FullPath != linkPath)
+            .Select(r => repointed.Contains(r.FullPath) ? r with { SourceFull = null, SourceVirtual = null } : r)
+            .ToList(), expire: true);
         return new Entry(Path.GetFileName(linkPath), libVirtual, targetIsDir, false, null);
     }
 }

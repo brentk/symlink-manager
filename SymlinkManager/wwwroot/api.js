@@ -35,5 +35,6 @@ export const api = {
   links: (sourcePath, libraryPath) => request('api/links?' + qs({ sourcePath, libraryPath })),
   sourceLinks: (path) => request('api/source/links?' + qs({ path })),
   createLink: (sourcePath, libraryDir, name) => postJson('api/links', { sourcePath, libraryDir, name }),
+  createFolder: (libraryDir, name) => postJson('api/library/folders', { libraryDir, name }),
   replace: (libraryPath) => postJson('api/links/replace', { libraryPath }),
 };
