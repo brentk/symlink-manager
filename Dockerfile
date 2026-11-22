@@ -10,6 +10,6 @@ WORKDIR /app
 COPY --from=build /app .
 ENV SOURCE_DIR=/data/source \
     LIBRARY_DIR=/data/library \
-    ASPNETCORE_URLS=http://+:8080
-EXPOSE 8080
+    ASPNETCORE_URLS=http://+:8765
+EXPOSE 8765
 ENTRYPOINT ["dotnet", "SymlinkManager.dll"]

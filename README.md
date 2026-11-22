@@ -29,7 +29,7 @@ Tests: `dotnet test` (from the repo root). End-to-end check: `scripts/smoke.sh`
 ## Docker
 
     docker build -t symlink-manager .
-    docker run --rm -p 8080:8080 \
+    docker run --rm -p 8765:8765 \
       -v /data/source:/data/source -v /data/library:/data/library symlink-manager
 
 **Caveat: links are relative.** A link is stored as e.g. `../../source/dir/file.ext`
