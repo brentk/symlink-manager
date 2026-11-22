@@ -67,6 +67,7 @@ function onChange(navigated) {
     pairs = [];
     redraw();
     refreshLinks();
+    syncUrl();
   } else {
     scheduleRedraw();
   }
@@ -199,6 +200,55 @@ window.addEventListener('resize', scheduleRedraw);
 document.addEventListener('click', closePopup);
 setupDrop();
 
+// --- Client-side route: the open folders live in the URL hash, e.g. "#s=Dune/sub&l=data_type_a".
+// A refresh (or a shared/bookmarked URL) restores the same layout; back/forward walk the history.
+const encPath = (p) => encodeURIComponent(p).replace(/%2F/g, '/');
+
+function hashFor(s, l) {
+  return s === '' && l === '' ? '' : '#s=' + encPath(s) + '&l=' + encPath(l);
+}
+
+function readHash() {
+  const out = { s: '', l: '' };
+  for (const part of location.hash.replace(/^#/, '').split('&')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    const key = part.slice(0, i);
+    if (key !== 's' && key !== 'l') continue;
+    try { out[key] = decodeURIComponent(part.slice(i + 1)); } catch (e) { /* ignore bad escapes */ }
+  }
+  return out;
+}
+
+let restoring = false;
+function urlFor(want) { return location.pathname + location.search + want; }
+
+// After a navigation: record the new layout as a history entry (skipped while restoring from the URL).
+function syncUrl() {
+  if (restoring) return;
+  const want = hashFor(srcPane.path, libPane.path);
+  if (want !== location.hash) history.pushState(null, '', urlFor(want));
+}
+
+async function loadOrRoot(pane, path) {
+  if (path !== '' && await pane.load(path)) return;
+  await pane.load(''); // missing/invalid folder in the URL: fall back to that pane's root
+}
+
+async function restoreFromHash() {
+  const { s, l } = readHash();
+  restoring = true;
+  try {
+    await Promise.all([loadOrRoot(srcPane, s), loadOrRoot(libPane, l)]);
+  } finally {
+    restoring = false;
+  }
+  const want = hashFor(srcPane.path, libPane.path); // tidy the URL if a path fell back to root
+  if (want !== location.hash) history.replaceState(null, '', urlFor(want));
+}
+
+window.addEventListener('popstate', restoreFromHash);
+
 async function init() {
   try {
     const cfg = await api.config();
@@ -207,6 +257,6 @@ async function init() {
   } catch (e) {
     toast(e.message);
   }
-  await Promise.all([srcPane.load(''), libPane.load('')]);
+  await restoreFromHash();
 }
 init();
