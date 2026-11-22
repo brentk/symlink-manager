@@ -46,25 +46,36 @@ function svgEl(name, attrs) {
 
 // Draws all pairs. srcPane/libPane expose rowFor(path) and listEl.
 // onArrow(pair) is called when an arrow is clicked.
-export function drawLines(svg, container, srcPane, libPane, pairs, onArrow) {
+export function drawLines(svg, container, srcPane, libPane, pairs, onArrow, related = []) {
   while (svg.firstChild) svg.removeChild(svg.firstChild);
   const c = container.getBoundingClientRect();
   const sl = srcPane.listEl.getBoundingClientRect();
   const ll = libPane.listEl.getBoundingClientRect();
   const x1 = sl.right - c.left;
   const x2 = ll.left - c.left;
-  const lines = [];
-  for (const pair of pairs) {
-    const sRow = srcPane.rowFor(pair.sourcePath);
-    const lRow = libPane.rowFor(pair.libraryPath);
-    if (!sRow || !lRow) continue;
-    const sr = sRow.getBoundingClientRect();
-    const lr = lRow.getBoundingClientRect();
-    const sy = sr.top + sr.height / 2;
-    const ly = lr.top + lr.height / 2;
-    if (!inView(sy, sl.top, sl.bottom) || !inView(ly, ll.top, ll.bottom)) continue;
-    lines.push({ pair, y1: sy - c.top, y2: ly - c.top });
+  // Row centres (relative to the container) for each pair whose two rows are both visible.
+  const geometry = (list) => {
+    const out = [];
+    for (const pair of list) {
+      const sRow = srcPane.rowFor(pair.sourcePath);
+      const lRow = libPane.rowFor(pair.libraryPath);
+      if (!sRow || !lRow) continue;
+      const sr = sRow.getBoundingClientRect();
+      const lr = lRow.getBoundingClientRect();
+      const sy = sr.top + sr.height / 2;
+      const ly = lr.top + lr.height / 2;
+      if (!inView(sy, sl.top, sl.bottom) || !inView(ly, ll.top, ll.bottom)) continue;
+      out.push({ pair, y1: sy - c.top, y2: ly - c.top });
+    }
+    return out;
+  };
+  // Faint lines first (underneath): a link exists somewhere inside a displayed folder, or a
+  // displayed source folder contains a linked item. No arrow, nothing clickable.
+  const direct = new Set(pairs.map((p) => p.sourcePath + '\n' + p.libraryPath));
+  for (const { y1, y2 } of geometry(related.filter((p) => !direct.has(p.sourcePath + '\n' + p.libraryPath)))) {
+    svg.appendChild(svgEl('path', { d: curvePath(x1, y1, x2, y2, (y1 + y2) / 2), class: 'line-faint' }));
   }
+  const lines = geometry(pairs);
   const ys = spreadArrows(lines.map((l) => (l.y1 + l.y2) / 2), 34);
   lines.forEach(({ pair, y1, y2 }, i) => {
     const g = svgEl('g', { class: 'link-line' });

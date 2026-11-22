@@ -10,6 +10,7 @@ const toastBox = $('toasts');
 
 let dragged = null; // source entry currently being dragged
 let pairs = [];
+let related = [];
 let linkSeq = 0;
 let rafPending = false;
 
@@ -40,7 +41,7 @@ function toast(msg, kind) {
 }
 
 function redraw() {
-  drawLines(svg, container, srcPane, libPane, pairs, onArrow);
+  drawLines(svg, container, srcPane, libPane, pairs, onArrow, related);
 }
 
 function scheduleRedraw() {
@@ -52,12 +53,17 @@ function scheduleRedraw() {
 async function refreshLinks() {
   const seq = ++linkSeq;
   try {
-    const result = await api.links(srcPane.path, libPane.path);
+    const [result, rel] = await Promise.all([
+      api.links(srcPane.path, libPane.path),
+      api.relatedLinks(srcPane.path, libPane.path).catch(() => []), // faint lines are optional
+    ]);
     if (seq !== linkSeq) return;
     pairs = result;
+    related = rel;
   } catch (e) {
     if (seq !== linkSeq) return;
     pairs = [];
+    related = [];
     toast(e.message);
   }
   scheduleRedraw();
@@ -67,6 +73,7 @@ async function refreshLinks() {
 function onChange(navigated) {
   if (navigated) {
     pairs = [];
+    related = [];
     redraw();
     refreshLinks();
     syncUrl();

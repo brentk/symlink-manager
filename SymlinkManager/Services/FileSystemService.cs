@@ -234,6 +234,44 @@ public class FileSystemService
         return result;
     }
 
+    /// <summary>
+    /// Indirect connections between the two displayed folders, for faint connector lines: pairs of
+    /// (library row, source row) where a link exists but the row is not the link / its target itself.
+    /// A source row is the displayed item, or the displayed folder that contains a linked item; a
+    /// library row is the displayed link, or the displayed folder that contains one. Pairs where
+    /// both rows are the link and its target are the solid lines from <see cref="GetLinks"/>.
+    /// </summary>
+    public List<LinkPair> GetRelatedLinks(string? sourcePath, string? libraryPath)
+    {
+        var srcV = PathResolver.Normalize(sourcePath);
+        var libV = PathResolver.Normalize(libraryPath);
+        Source.Resolve(srcV);
+        if (IsExcluded(libV)) throw new ServiceException(404, "Directory not found.");
+        if (!Directory.Exists(Library.Resolve(libV))) throw new ServiceException(404, "Directory not found.");
+
+        // The displayed row (direct child of the folder) at or above a path, or null if it's elsewhere.
+        static string? RowOf(string folder, string path)
+        {
+            var prefix = folder == "" ? "" : folder + "/";
+            if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.Length == prefix.Length) return null;
+            var slash = path.IndexOf('/', prefix.Length);
+            return slash < 0 ? path : path[..slash];
+        }
+
+        var seen = new HashSet<(string, string)>();
+        var result = new List<LinkPair>();
+        foreach (var l in ScanLibrary())
+        {
+            if (l.SourceVirtual == null) continue;
+            var srow = RowOf(srcV, l.SourceVirtual);
+            var lrow = RowOf(libV, l.LibraryPath);
+            if (srow == null || lrow == null) continue;
+            if (srow == l.SourceVirtual && lrow == l.LibraryPath) continue; // direct: drawn as a solid line
+            if (seen.Add((srow, lrow))) result.Add(new LinkPair(lrow, srow));
+        }
+        return result;
+    }
+
     public List<SourceLink> GetSourceLinks(string? path)
     {
         var v = PathResolver.Normalize(path);

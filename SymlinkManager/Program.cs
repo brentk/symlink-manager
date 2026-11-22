@@ -102,6 +102,7 @@ api.MapGet("/disk", (FileSystemService s) => s.GetDisk());
 api.MapGet("/source/list", (FileSystemService s, string? path) => s.List("source", path));
 api.MapGet("/library/list", (FileSystemService s, string? path) => s.List("library", path));
 api.MapGet("/links", (FileSystemService s, string? sourcePath, string? libraryPath) => s.GetLinks(sourcePath, libraryPath));
+api.MapGet("/links/related", (FileSystemService s, string? sourcePath, string? libraryPath) => s.GetRelatedLinks(sourcePath, libraryPath));
 api.MapGet("/source/links", (FileSystemService s, string? path) => s.GetSourceLinks(path));
 api.MapPost("/links",(FileSystemService s, CreateLinkRequest r) =>
 {

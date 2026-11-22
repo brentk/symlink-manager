@@ -37,6 +37,7 @@ export const api = {
   logout: () => postJson('api/auth/logout', {}),
   list: (root, path) => request('api/' + root + '/list?' + qs({ path })),
   links: (sourcePath, libraryPath) => request('api/links?' + qs({ sourcePath, libraryPath })),
+  relatedLinks: (sourcePath, libraryPath) => request('api/links/related?' + qs({ sourcePath, libraryPath })),
   sourceLinks: (path) => request('api/source/links?' + qs({ path })),
   createLink: (sourcePath, libraryDir, name) => postJson('api/links', { sourcePath, libraryDir, name }),
   createFolder: (libraryDir, name) => postJson('api/library/folders', { libraryDir, name }),
