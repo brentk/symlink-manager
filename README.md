@@ -9,6 +9,13 @@ Features:
 
 - Browse the source and library side by side; link badges and connector lines show which
   library links point at which source items, and folders that contain links get a faded icon.
+  Faint, icon-less lines accompany the faded icons: they join a source item to the library
+  folder holding its link, and a source folder to the library row holding a link to something
+  inside it. Lines to rows scrolled out of view run to the pane edge and fade out.
+- A disk-usage meter in the header (used/total, percentage, bar, free) for the filesystem
+  holding the library directory.
+- The source directory may sit inside the library directory (e.g. source `/data/processing`,
+  library `/data`); it is then hidden from the library pane and excluded from link scans.
 - Drag a source item onto the library to create a relative symlink; click a connector's arrow
   to replace the link with the real file.
 - Library: create folders, and rename or delete files, folders and symlinks (deleting a link
@@ -38,6 +45,17 @@ is unset or missing.
 
     export SOURCE_DIR=/data/source LIBRARY_DIR=/data/library
     ASPNETCORE_URLS=http://localhost:5000 dotnet run --project SymlinkManager
+
+Optionally set `DATA_DIR` (defaults to `./config`) for the login account; see
+[Authentication](#authentication).
+
+### Development (VS Code devcontainer)
+
+`.devcontainer/` mounts `testdata/data` at `/data` (source `/data/processing` inside library
+`/data`) and `.vscode/` has launch configs: **Symlink Manager** (plain debug) and
+**Attach (hot reload)**, which starts `dotnet watch` (C# edits applied live, `wwwroot` edits
+refresh the browser) and attaches the debugger. The login account for development is kept
+in `testdata/config`.
 
 Tests: `dotnet test` (from the repo root). End-to-end check: `scripts/smoke.sh`
 (builds nothing itself; run `dotnet build` first).
