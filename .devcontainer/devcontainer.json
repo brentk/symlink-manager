@@ -4,7 +4,8 @@
   "remoteEnv": {
     "SOURCE_DIR": "/data/processing",
     "LIBRARY_DIR": "/data",
-    "ASPNETCORE_URLS": "http://0.0.0.0:5154"
+    "ASPNETCORE_URLS": "http://0.0.0.0:5154",
+    "DOTNET_USE_POLLING_FILE_WATCHER": "true"
   },
   // Test data lives in ./testdata/data and is mounted at /data. The source dir (processing)
   // sits inside the library root (/data), so relative links match the host layout.

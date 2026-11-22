@@ -7,6 +7,37 @@
       "type": "process",
       "args": ["build", "${workspaceFolder}/SymlinkManager/SymlinkManager.csproj"],
       "problemMatcher": "$msCompile"
+    },
+    {
+      // Hot reload: C# edits are applied to the running app (or it restarts when a change
+      // can't be applied); wwwroot edits refresh the open browser tab. Run it with
+      // Terminal > Run Task > "watch", then attach the debugger with "Attach (hot reload)".
+      "label": "watch",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "watch", "run", "--no-launch-profile",
+        "--project", "${workspaceFolder}/SymlinkManager/SymlinkManager.csproj"
+      ],
+      "options": {
+        "env": {
+          "ASPNETCORE_ENVIRONMENT": "Development",
+          "ASPNETCORE_URLS": "http://0.0.0.0:5154",
+          "SOURCE_DIR": "/data/processing",
+          "LIBRARY_DIR": "/data",
+          "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1"
+        }
+      },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "dotnet-watch",
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "dotnet watch .*(Started|Hot reload|Building)",
+          "endsPattern": "(Now listening on|Application started)"
+        }
+      }
     }
   ]
 }
