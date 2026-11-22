@@ -286,6 +286,80 @@ public class FileSystemService
         return new Entry(name!, libPath, isDir, true, relative);
     }
 
+    // Resolves a library entry for delete/rename: not the root, not the hidden nested source dir.
+    private string ResolveLibraryEntry(string libVirtual)
+    {
+        if (libVirtual == "") throw new ServiceException(400, "Cannot modify the library root.");
+        if (IsExcluded(libVirtual)) throw new ServiceException(404, "Entry not found.");
+        var real = Library.Resolve(libVirtual, allowFinalSymlink: true);
+        var info = new FileInfo(real);
+        if (info.LinkTarget == null && !File.Exists(real) && !Directory.Exists(real))
+            throw new ServiceException(404, "Entry not found.");
+        return real;
+    }
+
+    // True if the (library-virtual) directory is, or sits above, the nested source directory.
+    private bool ContainsSource(string libVirtual) =>
+        _excluded != null && (_excluded == libVirtual || _excluded.StartsWith(libVirtual + "/", StringComparison.Ordinal));
+
+    /// <summary>Deletes a library file, symlink (the link only, never its target) or directory (recursively).</summary>
+    public void Delete(string? libraryPath)
+    {
+        var v = PathResolver.Normalize(libraryPath);
+        var real = ResolveLibraryEntry(v);
+        if (ContainsSource(v)) throw new ServiceException(400, "That folder contains the source directory.");
+        try
+        {
+            if (new FileInfo(real).LinkTarget != null) File.Delete(real);
+            else if (Directory.Exists(real)) Directory.Delete(real, recursive: true);
+            else File.Delete(real);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { throw new ServiceException(409, "Could not delete: " + e.Message); }
+        CacheMutate(c => c.Where(r => r.LibraryPath != v && !r.LibraryPath.StartsWith(v + "/", StringComparison.Ordinal)).ToList(),
+            expire: true);
+    }
+
+    /// <summary>Renames a library file, symlink or directory within its current folder.</summary>
+    public Entry Rename(string? libraryPath, string? newName)
+    {
+        ValidateName(newName);
+        var v = PathResolver.Normalize(libraryPath);
+        var real = ResolveLibraryEntry(v);
+        if (ContainsSource(v)) throw new ServiceException(400, "That folder contains the source directory.");
+        var info = new FileInfo(real);
+        var isLink = info.LinkTarget != null;
+        var isDir = isLink ? Directory.Exists(real) : Directory.Exists(real);
+        var parentV = v.Contains('/') ? v[..v.LastIndexOf('/')] : "";
+        var newV = parentV == "" ? newName! : parentV + "/" + newName;
+        var newReal = Path.Combine(Path.GetDirectoryName(real)!, newName!);
+        if (newV == v) return new Entry(newName!, v, isDir, isLink, info.LinkTarget);
+        if (File.Exists(newReal) || Directory.Exists(newReal) || new FileInfo(newReal).LinkTarget != null)
+            throw new ServiceException(409, "An entry with that name already exists.");
+        try
+        {
+            if (isLink) { File.CreateSymbolicLink(newReal, info.LinkTarget!); File.Delete(real); } // same folder: relative target still valid
+            else if (isDir) Directory.Move(real, newReal);
+            else File.Move(real, newReal);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        { throw new ServiceException(409, "Could not rename: " + e.Message); }
+
+        LinkRec Fix(LinkRec r)
+        {
+            if (r.LibraryPath == v) return r with { FullPath = newReal, LibraryPath = newV, Name = newName! };
+            if (!r.LibraryPath.StartsWith(v + "/", StringComparison.Ordinal)) return r;
+            return r with
+            {
+                FullPath = newReal + r.FullPath[real.Length..],
+                LibraryPath = newV + r.LibraryPath[v.Length..],
+                LibraryParent = r.LibraryParent == v ? newV : newV + r.LibraryParent[v.Length..],
+            };
+        }
+        CacheMutate(c => c.Select(Fix).ToList(), expire: true);
+        return new Entry(newName!, newV, isDir, isLink, info.LinkTarget);
+    }
+
     public Entry Replace(string? libraryPath)
     {
         var libVirtual = PathResolver.Normalize(libraryPath);

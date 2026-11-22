@@ -144,6 +144,21 @@ export class Pane {
     const name = el('span', 'name', entry.name);
     name.title = entry.name;
     row.appendChild(name);
+    // Library rows: rename / delete buttons (revealed on hover).
+    if (isLibrary && (this.opts.onRename || this.opts.onDelete)) {
+      const acts = el('span', 'row-actions');
+      for (const [cls, icon, tip, fn] of [
+        ['rename', '✏️', 'Rename', this.opts.onRename],
+        ['delete', '🗑️', 'Delete', this.opts.onDelete]]) {
+        if (!fn) continue;
+        const b = el('button', 'row-btn ' + cls, icon);
+        b.type = 'button';
+        b.title = tip;
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); fn(entry); });
+        acts.appendChild(b);
+      }
+      row.appendChild(acts);
+    }
 
     if (isLibrary && entry.isSymlink) {
       const t = entry.target;
@@ -169,6 +184,7 @@ export class Pane {
       });
       row.appendChild(badge);
     }
+
 
     // Faded indicator: a folder that isn't linked itself but has links somewhere beneath it.
     // Not a button, so clicking the row still drills into the folder.

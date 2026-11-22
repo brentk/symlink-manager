@@ -156,3 +156,10 @@ body {
 .dialog-row.to { border-left: 3px solid var(--danger); }
 .dialog-row.to .dialog-row-value { color: var(--danger); }
 .dialog-row + .dialog-actions, .dialog-row:last-of-type { margin-bottom: 14px; }
+.row-actions { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.row:hover .row-actions, .row:focus-within .row-actions { opacity: 1; }
+.row-btn { font: inherit; font-size: 13px; line-height: 1; cursor: pointer; background: none; border: 1px solid transparent; border-radius: 5px; padding: 3px 5px; }
+.row-btn:hover { background: var(--panel-head); border-color: var(--border); }
+.row-btn.delete:hover { background: var(--danger-bg); border-color: var(--danger); }
+.btn-danger { background: #b8323f; border-color: var(--danger); color: #fff; }
+.btn-danger:hover { background: #cf4452; }

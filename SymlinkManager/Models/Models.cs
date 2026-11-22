@@ -17,6 +17,8 @@ public record ConfigResult(string SourceName, string LibraryName);
 public record CreateLinkRequest(string? SourcePath, string? LibraryDir, string? Name);
 public record ReplaceRequest(string? LibraryPath);
 public record CreateFolderRequest(string? LibraryDir, string? Name);
+public record DeleteRequest(string? Path);
+public record RenameRequest(string? Path, string? Name);
 public record ErrorResult(string Error);
 
 public class ServiceException(int status, string message) : Exception(message)

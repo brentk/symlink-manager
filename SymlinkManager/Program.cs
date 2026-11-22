@@ -87,6 +87,8 @@ api.MapPost("/library/folders", (FileSystemService s, CreateFolderRequest r) =>
     return Results.Created($"/api/library/list?path={Uri.EscapeDataString(e.Path)}", e);
 });
 api.MapPost("/links/replace", (FileSystemService s, ReplaceRequest r) => s.Replace(r.LibraryPath));
+api.MapPost("/library/delete", (FileSystemService s, DeleteRequest r) => { s.Delete(r.Path); return Results.NoContent(); });
+api.MapPost("/library/rename", (FileSystemService s, RenameRequest r) => s.Rename(r.Path, r.Name));
 
 app.Run();
 return 0;

@@ -165,6 +165,42 @@ async function onNewFolder(dir) {
   });
 }
 
+async function onRename(entry) {
+  const name = await promptDialog('Rename', 'New name for "' + entry.name + '":', entry.name, { icon: '✏️', okText: 'Rename' });
+  if (name == null || name.trim() === '' || name.trim() === entry.name) return;
+  await withBusy('Renaming…', async () => {
+    try {
+      await api.renameEntry(entry.path, name.trim());
+      toast('Renamed.', 'info');
+    } catch (e) {
+      toast(e.message);
+    }
+    await Promise.all([srcPane.reload(), libPane.reload()]);
+  });
+}
+
+async function onDelete(entry) {
+  const what = entry.isSymlink ? 'symbolic link' : entry.isDirectory ? 'folder' : 'file';
+  const message = entry.isSymlink
+    ? 'Delete this symbolic link? The item it points to is not touched.'
+    : entry.isDirectory
+      ? 'Permanently delete this folder and everything inside it? This cannot be undone.'
+      : 'Permanently delete this file? This cannot be undone.';
+  if (!await confirmDialog('Delete ' + what, {
+    icon: '🗑️', okText: 'Delete', danger: true, message,
+    rows: [{ label: what, value: '/' + entry.path, kind: 'to' }],
+  })) return;
+  await withBusy('Deleting…', async () => {
+    try {
+      await api.deleteEntry(entry.path);
+      toast('Deleted.', 'info');
+    } catch (e) {
+      toast(e.message);
+    }
+    await Promise.all([srcPane.reload(), libPane.reload()]);
+  });
+}
+
 let dropRow = null;
 function clearDropTarget() {
   if (dropRow) dropRow.classList.remove('drop-target');
@@ -197,7 +233,7 @@ const srcPane = new Pane({
 });
 const libPane = new Pane({
   root: 'library', title: 'Library', element: $('right'),
-  onChange, onError: toast, onLibraryBadge, onNewFolder,
+  onChange, onError: toast, onLibraryBadge, onNewFolder, onRename, onDelete,
 });
 
 window.addEventListener('resize', scheduleRedraw);
