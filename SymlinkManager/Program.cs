@@ -24,6 +24,11 @@ catch (InvalidOperationException e) { Console.Error.WriteLine(e.Message); return
 fs.WarmUp(); // start the first library scan now, in the background
 
 builder.Services.AddSingleton(fs);
+AuthService auth;
+try { auth = new AuthService(Get("DATA_DIR", "SymlinkManager:DataDir") is { Length: > 0 } dataDir ? dataDir : "config"); }
+catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+{ Console.Error.WriteLine("Configuration error: cannot use DATA_DIR (account storage): " + e.Message); return 1; }
+builder.Services.AddSingleton(auth);
 var app = builder.Build();
 
 app.Use(async (ctx, next) =>
@@ -56,17 +61,38 @@ app.UseStatusCodePages(async c =>
     }));
 });
 
+// --- Authentication: everything except the login page, its assets and the /api/auth endpoints
+// needs a valid session cookie. API calls get 401 JSON; page requests are sent to the login page.
+const string CookieName = "slm_session";
+var openPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    "/login.html", "/login.js", "/style.css", "/favicon.svg", "/favicon.ico",
+    "/api/auth/status", "/api/auth/setup", "/api/auth/login", "/api/auth/logout",
+};
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path.Value ?? "/";
+    if (openPaths.Contains(path) || auth.TryGetUser(ctx.Request.Cookies[CookieName]) != null) { await next(); return; }
+    if (path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.StatusCode = 401;
+        await ctx.Response.WriteAsJsonAsync(new ErrorResult("Authentication required."));
+    }
+    else ctx.Response.Redirect("login.html");
+});
+
 // index.html is served with a cache-busting version (newest file time under wwwroot) on its
 // CSS/JS URLs, so edits and new builds are picked up without a hard refresh. No build step involved.
 string Version() =>
     new DirectoryInfo(app.Environment.WebRootPath).EnumerateFiles("*", SearchOption.AllDirectories)
         .Max(f => f.LastWriteTimeUtc).ToString("yyyyMMddHHmmss");
-IResult Index() =>
+IResult Page(string file) =>
     Results.Content(
-        File.ReadAllText(Path.Combine(app.Environment.WebRootPath, "index.html")).Replace("__V__", Version()),
+        File.ReadAllText(Path.Combine(app.Environment.WebRootPath, file)).Replace("__V__", Version()),
         "text/html; charset=utf-8");
-app.MapGet("/", () => Index());
-app.MapGet("/index.html", () => Index());
+app.MapGet("/", () => Page("index.html"));
+app.MapGet("/index.html", () => Page("index.html"));
+app.MapGet("/login.html", () => Page("login.html"));
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -89,6 +115,39 @@ api.MapPost("/library/folders", (FileSystemService s, CreateFolderRequest r) =>
 api.MapPost("/links/replace", (FileSystemService s, ReplaceRequest r) => s.Replace(r.LibraryPath));
 api.MapPost("/library/delete", (FileSystemService s, DeleteRequest r) => { s.Delete(r.Path); return Results.NoContent(); });
 api.MapPost("/library/rename", (FileSystemService s, RenameRequest r) => s.Rename(r.Path, r.Name));
+
+// --- Account endpoints (open: they are how you sign in). First run creates the account.
+string Client(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+void StartSession(HttpContext ctx, string token) =>
+    ctx.Response.Cookies.Append(CookieName, token, new CookieOptions
+    {
+        HttpOnly = true, SameSite = SameSiteMode.Strict, Secure = ctx.Request.IsHttps, Path = "/",
+        Expires = DateTimeOffset.UtcNow.Add(AuthService.SessionLife),
+    });
+var authApi = app.MapGroup("/api/auth");
+authApi.MapGet("/status", (HttpContext ctx, AuthService a) =>
+{
+    var user = a.TryGetUser(ctx.Request.Cookies[CookieName]);
+    return new { setupRequired = a.SetupRequired, authenticated = user != null, username = user };
+});
+authApi.MapPost("/setup", (HttpContext ctx, AuthService a, SetupRequest r) =>
+{
+    StartSession(ctx, a.Setup(r.Username, r.Password, r.Code, Client(ctx)));
+    return Results.NoContent();
+});
+authApi.MapPost("/login", (HttpContext ctx, AuthService a, LoginRequest r) =>
+{
+    StartSession(ctx, a.Login(r.Username, r.Password, Client(ctx)));
+    return Results.NoContent();
+});
+authApi.MapPost("/logout", (HttpContext ctx) =>
+{
+    ctx.Response.Cookies.Delete(CookieName, new CookieOptions { Path = "/" });
+    return Results.NoContent();
+});
+
+if (auth.SetupRequired)
+    Console.WriteLine($"\n  First run: open the web UI to create your account.\n  Setup code: {auth.SetupCodeDisplay}\n");
 
 app.Run();
 return 0;

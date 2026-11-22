@@ -16,6 +16,8 @@ services:
       # links to resolve outside the container; a single mount also keeps "replace link
       # with target" a plain rename (separate mounts make directory moves fail).
       - /path/to/data:/data
+      # Account storage (login credentials). Must persist, or you will be asked to set up again.
+      - ./config:/config
     # Run as the user that owns the files on the host (find with: id -u; id -g).
     # user: "1000:1000"
     # No authentication yet: don't expose this port beyond a trusted network.

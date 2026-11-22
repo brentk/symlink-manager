@@ -16,18 +16,26 @@ echo hello > "$SRC/dir/file.txt"; echo two > "$SRC/dir/other.txt"
 
 PORT=$((20000 + RANDOM % 20000))
 BASE=http://127.0.0.1:$PORT
-SOURCE_DIR=$SRC LIBRARY_DIR=$LIB ASPNETCORE_URLS=$BASE dotnet "$DLL" >"$TMP/app.log" 2>&1 &
+DATA_DIR=$TMP/config SOURCE_DIR=$SRC LIBRARY_DIR=$LIB ASPNETCORE_URLS=$BASE dotnet "$DLL" >"$TMP/app.log" 2>&1 &
 PID=$!
-for _ in $(seq 60); do curl -sf "$BASE/api/config" >/dev/null 2>&1 && break; sleep 0.5; done
-curl -sf "$BASE/api/config" >/dev/null || { echo "app did not start"; cat "$TMP/app.log"; exit 1; }
+for _ in $(seq 60); do curl -sf "$BASE/api/auth/status" >/dev/null 2>&1 && break; sleep 0.5; done
+curl -sf "$BASE/api/auth/status" >/dev/null || { echo "app did not start"; cat "$TMP/app.log"; exit 1; }
 
 FAIL=0
+
+# Authentication: the API is locked until the first-run account is created.
+CODE=$(grep -o 'Setup code: [A-Z0-9-]*' "$TMP/app.log" | awk '{print $3}')
+[ -n "$CODE" ] || { echo "FAIL no setup code in log"; cat "$TMP/app.log"; exit 1; }
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/config")" = 401 ] && echo "ok   api locked before sign-in" || { echo "FAIL api not locked"; FAIL=1; }
+curl -s -o /dev/null -c "$TMP/jar" -X POST -H 'Content-Type: application/json' \
+  -d "{\"username\":\"admin\",\"password\":\"smoke-test-pw\",\"code\":\"$CODE\"}" "$BASE/api/auth/setup"
+[ -s "$TMP/jar" ] && echo "ok   setup created account and session" || { echo "FAIL setup"; FAIL=1; }
 BODY=
 # check <desc> <expected status> <method> <path> [json]
 check() {
   local desc=$1 want=$2 m=$3 p=$4 d=${5:-} code
-  if [ -n "$d" ]; then code=$(curl -s -o "$TMP/body" -w '%{http_code}' -X "$m" -H 'Content-Type: application/json' -d "$d" "$BASE$p")
-  else code=$(curl -s -o "$TMP/body" -w '%{http_code}' -X "$m" "$BASE$p"); fi
+  if [ -n "$d" ]; then code=$(curl -s -b "$TMP/jar" -o "$TMP/body" -w '%{http_code}' -X "$m" -H 'Content-Type: application/json' -d "$d" "$BASE$p")
+  else code=$(curl -s -b "$TMP/jar" -o "$TMP/body" -w '%{http_code}' -X "$m" "$BASE$p"); fi
   BODY=$(cat "$TMP/body")
   if [ "$code" = "$want" ]; then echo "ok   $desc"; else echo "FAIL $desc (got $code, want $want): $BODY"; FAIL=1; fi
 }

@@ -19,6 +19,8 @@ public record ReplaceRequest(string? LibraryPath);
 public record CreateFolderRequest(string? LibraryDir, string? Name);
 public record DeleteRequest(string? Path);
 public record RenameRequest(string? Path, string? Name);
+public record SetupRequest(string? Username, string? Password, string? Code);
+public record LoginRequest(string? Username, string? Password);
 public record ErrorResult(string Error);
 
 public class ServiceException(int status, string message) : Exception(message)

@@ -5,6 +5,7 @@
     "SOURCE_DIR": "/data/processing",
     "LIBRARY_DIR": "/data",
     "ASPNETCORE_URLS": "http://0.0.0.0:5154",
+    "DATA_DIR": "${containerWorkspaceFolder}/testdata/config",
     "DOTNET_USE_POLLING_FILE_WATCHER": "true"
   },
   // Test data lives in ./testdata/data and is mounted at /data. The source dir (processing)

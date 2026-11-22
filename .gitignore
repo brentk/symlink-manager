@@ -7,3 +7,7 @@ testdata/
 
 # local compose file (copy of docker-compose.yml.example)
 /docker-compose.yml
+
+# local account storage when DATA_DIR is left at its default
+SymlinkManager/config/
+config/

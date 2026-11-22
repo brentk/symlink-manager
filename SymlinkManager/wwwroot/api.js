@@ -8,6 +8,7 @@ async function request(url, options) {
   }
   let body = null;
   try { body = await res.json(); } catch (e) { body = null; }
+  if (res.status === 401) { location.href = 'login.html'; throw new Error('Signed out.'); }
   if (!res.ok) {
     const msg = body && body.error ? body.error : 'Request failed (' + res.status + ')';
     throw new Error(msg);
@@ -31,6 +32,8 @@ function postJson(url, data) {
 
 export const api = {
   config: () => request('api/config'),
+  authStatus: () => request('api/auth/status'),
+  logout: () => postJson('api/auth/logout', {}),
   list: (root, path) => request('api/' + root + '/list?' + qs({ path })),
   links: (sourcePath, libraryPath) => request('api/links?' + qs({ sourcePath, libraryPath })),
   sourceLinks: (path) => request('api/source/links?' + qs({ path })),

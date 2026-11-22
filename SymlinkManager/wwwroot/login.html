@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in - Symlink Manager</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="stylesheet" href="style.css?v=__V__">
+</head>
+<body class="login-body">
+<main class="dialog auth-card">
+  <div class="auth-brand"><img src="favicon.svg" alt="" class="app-logo"><span>Symlink Manager</span></div>
+  <div class="dialog-title" id="auth-title">&nbsp;</div>
+  <p class="dialog-message" id="auth-intro"></p>
+  <form id="auth-form" hidden>
+    <label class="auth-label" for="username">Username</label>
+    <input class="dialog-input" id="username" name="username" type="text" autocomplete="username" required maxlength="64">
+    <label class="auth-label" for="password">Password</label>
+    <input class="dialog-input" id="password" name="password" type="password" required maxlength="256">
+    <div id="setup-only" hidden>
+      <label class="auth-label" for="confirm">Confirm password</label>
+      <input class="dialog-input" id="confirm" type="password" autocomplete="new-password" maxlength="256">
+      <label class="auth-label" for="code">Setup code</label>
+      <input class="dialog-input auth-code" id="code" type="text" autocomplete="off" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX">
+    </div>
+    <div class="auth-error" id="auth-error" role="alert"></div>
+    <button class="btn btn-primary auth-submit" id="auth-submit" type="submit"></button>
+  </form>
+</main>
+<script type="module" src="login.js?v=__V__"></script>
+</body>
+</html>

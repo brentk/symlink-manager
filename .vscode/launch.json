@@ -11,7 +11,8 @@
       "env": {
         "SOURCE_DIR": "/data/processing",
         "LIBRARY_DIR": "/data",
-        "ASPNETCORE_URLS": "http://0.0.0.0:5154"
+        "ASPNETCORE_URLS": "http://0.0.0.0:5154",
+        "DATA_DIR": "${workspaceFolder}/testdata/config"
       },
       "stopAtEntry": false
     },

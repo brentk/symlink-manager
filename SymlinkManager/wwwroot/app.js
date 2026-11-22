@@ -289,6 +289,25 @@ async function restoreFromHash() {
 
 window.addEventListener('popstate', restoreFromHash);
 
+async function showAccount() {
+  try {
+    const s = await api.authStatus();
+    if (!s.username) return;
+    const box = $('auth-box');
+    const who = document.createElement('span');
+    who.textContent = s.username;
+    const out = document.createElement('button');
+    out.type = 'button';
+    out.className = 'btn btn-small';
+    out.textContent = 'Sign out';
+    out.addEventListener('click', async () => {
+      try { await api.logout(); } catch (e) { /* cookie may already be gone */ }
+      location.href = 'login.html';
+    });
+    box.append(who, out);
+  } catch (e) { /* a 401 already redirected to the login page */ }
+}
+
 async function init() {
   try {
     const cfg = await api.config();
@@ -297,6 +316,7 @@ async function init() {
   } catch (e) {
     toast(e.message);
   }
+  showAccount();
   await restoreFromHash();
 }
 init();

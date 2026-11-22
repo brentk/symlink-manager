@@ -25,6 +25,7 @@
           "ASPNETCORE_URLS": "http://0.0.0.0:5154",
           "SOURCE_DIR": "/data/processing",
           "LIBRARY_DIR": "/data",
+          "DATA_DIR": "${workspaceFolder}/testdata/config",
           "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1"
         }
       },
