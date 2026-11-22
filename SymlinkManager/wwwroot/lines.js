@@ -53,7 +53,14 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow, rela
   const ll = libPane.listEl.getBoundingClientRect();
   const x1 = sl.right - c.left;
   const x2 = ll.left - c.left;
-  // Row centres (relative to the container) for each pair whose two rows are both visible.
+  const defs = svgEl('defs');
+  svg.appendChild(defs);
+  let fadeSeq = 0;
+
+  // Row centres (relative to the container) for each pair. A row that is scrolled out of its
+  // pane is clamped to the pane's top/bottom edge and flagged (-1 above, 1 below, 0 visible), so
+  // the line runs to the edge and fades out instead of disappearing.
+  const place = (y, top, bottom) => (y < top ? [top, -1] : y > bottom ? [bottom, 1] : [y, 0]);
   const geometry = (list) => {
     const out = [];
     for (const pair of list) {
@@ -62,24 +69,43 @@ export function drawLines(svg, container, srcPane, libPane, pairs, onArrow, rela
       if (!sRow || !lRow) continue;
       const sr = sRow.getBoundingClientRect();
       const lr = lRow.getBoundingClientRect();
-      const sy = sr.top + sr.height / 2;
-      const ly = lr.top + lr.height / 2;
-      if (!inView(sy, sl.top, sl.bottom) || !inView(ly, ll.top, ll.bottom)) continue;
-      out.push({ pair, y1: sy - c.top, y2: ly - c.top });
+      const [sy, sClip] = place(sr.top + sr.height / 2, sl.top, sl.bottom);
+      const [ly, lClip] = place(lr.top + lr.height / 2, ll.top, ll.bottom);
+      if (sClip !== 0 && sClip === lClip) continue; // both ends off the same side: nothing to show
+      out.push({ pair, y1: sy - c.top, y2: ly - c.top, sClip: sClip !== 0, lClip: lClip !== 0 });
     }
     return out;
   };
+
+  // A path whose stroke fades toward each end that is clipped (the line is horizontal-to-horizontal
+  // and x increases monotonically, so a left-to-right gradient fades just the right end).
+  const makePath = (d, cls, sClip, lClip) => {
+    const p = svgEl('path', { d, class: cls });
+    if (sClip || lClip) {
+      const id = 'fade-' + fadeSeq++;
+      const grad = svgEl('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1, y1: 0, x2, y2: 0 });
+      const stops = sClip && lClip
+        ? [[0, 0], [0.35, 1], [0.65, 1], [1, 0]]
+        : sClip ? [[0, 0], [0.45, 1]] : [[0.55, 1], [1, 0]];
+      for (const [offset, opacity] of stops)
+        grad.appendChild(svgEl('stop', { offset, 'stop-opacity': opacity, style: 'stop-color: var(--accent-strong)' }));
+      defs.appendChild(grad);
+      p.style.stroke = 'url(#' + id + ')';
+    }
+    return p;
+  };
+
   // Faint lines first (underneath): a link exists somewhere inside a displayed folder, or a
   // displayed source folder contains a linked item. No arrow, nothing clickable.
   const direct = new Set(pairs.map((p) => p.sourcePath + '\n' + p.libraryPath));
-  for (const { y1, y2 } of geometry(related.filter((p) => !direct.has(p.sourcePath + '\n' + p.libraryPath)))) {
-    svg.appendChild(svgEl('path', { d: curvePath(x1, y1, x2, y2, (y1 + y2) / 2), class: 'line-faint' }));
+  for (const { y1, y2, sClip, lClip } of geometry(related.filter((p) => !direct.has(p.sourcePath + '\n' + p.libraryPath)))) {
+    svg.appendChild(makePath(curvePath(x1, y1, x2, y2, (y1 + y2) / 2), 'line-faint', sClip, lClip));
   }
   const lines = geometry(pairs);
   const ys = spreadArrows(lines.map((l) => (l.y1 + l.y2) / 2), 34);
-  lines.forEach(({ pair, y1, y2 }, i) => {
+  lines.forEach(({ pair, y1, y2, sClip, lClip }, i) => {
     const g = svgEl('g', { class: 'link-line' });
-    g.appendChild(svgEl('path', { d: curvePath(x1, y1, x2, y2, ys[i]), class: 'line-path' }));
+    g.appendChild(makePath(curvePath(x1, y1, x2, y2, ys[i]), 'line-path', sClip, lClip));
     const arrow = svgEl('g', { class: 'arrow', transform: 'translate(' + (x1 + x2) / 2 + ',' + ys[i] + ')' });
     const title = svgEl('title', {});
     title.textContent = 'Replace link with its target (move target here)';
