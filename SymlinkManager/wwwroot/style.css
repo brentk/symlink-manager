@@ -33,7 +33,6 @@ body {
   margin: 0; padding: 14px 24px; color: var(--muted);
   display: flex; align-items: center; gap: 10px;
 }
-.app-title::before { content: "🔗"; font-size: 18px; filter: saturate(.8); }
 #panes { position: relative; flex: 1; min-height: 0; display: flex; padding: 0 24px 24px; }
 .pane {
   flex: 1; min-width: 0; display: flex; flex-direction: column;
@@ -147,6 +146,7 @@ body {
 .btn-primary { background: var(--accent-strong); border-color: var(--accent); color: #fff; }
 .btn-primary:hover { background: #6aa0ff; }
 .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app-logo { width: 32px; height: 32px; display: block; }
 .dialog-icon { margin-right: 8px; font-size: 16px; letter-spacing: 0; }
 .dialog-row { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); }
 .dialog-row-label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
