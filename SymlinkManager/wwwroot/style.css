@@ -123,3 +123,36 @@ body {
 .toast { padding: 10px 16px; border-radius: 8px; color: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.5); max-width: 380px; border-left: 4px solid rgba(255,255,255,.5); }
 .toast.error { background: #b8323f; }
 .toast.info { background: #2e7d32; }
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  background: rgba(10, 12, 16, .7); backdrop-filter: blur(2px); padding: 16px;
+}
+.dialog {
+  width: 100%; max-width: 440px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: 0 16px 48px rgba(0,0,0,.6); padding: 18px 20px 16px;
+}
+.dialog-title { font-weight: 600; font-size: 13px; letter-spacing: .05em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+.dialog-message { color: var(--text); line-height: 1.45; margin-bottom: 14px; overflow-wrap: anywhere; }
+.dialog-input {
+  width: 100%; font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; margin-bottom: 14px; outline: none;
+}
+.dialog-input:focus { border-color: var(--accent-strong); box-shadow: 0 0 0 2px rgba(79,142,247,.25); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.btn {
+  font: inherit; color: var(--text); cursor: pointer; border: 1px solid var(--border);
+  background: var(--panel-head); border-radius: 6px; padding: 5px 16px; transition: background .12s, border-color .12s;
+}
+.btn:hover { background: var(--hover); border-color: var(--badge-border); }
+.btn-primary { background: var(--accent-strong); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: #6aa0ff; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dialog-icon { margin-right: 8px; font-size: 16px; letter-spacing: 0; }
+.dialog-row { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; padding: 8px 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg); }
+.dialog-row-label { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.dialog-row-value { font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.dialog-row.from { border-left: 3px solid var(--accent-strong); }
+.dialog-row.from .dialog-row-value { color: var(--accent); }
+.dialog-row.to { border-left: 3px solid var(--danger); }
+.dialog-row.to .dialog-row-value { color: var(--danger); }
+.dialog-row + .dialog-actions, .dialog-row:last-of-type { margin-bottom: 14px; }

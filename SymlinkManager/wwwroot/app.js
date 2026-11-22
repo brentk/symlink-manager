@@ -1,6 +1,7 @@
 import { api } from './api.js';
 import { Pane } from './panes.js';
 import { drawLines } from './lines.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const container = $('panes');
@@ -110,9 +111,12 @@ function onLibraryBadge(entry) {
 }
 
 async function onArrow(pair) {
-  const msg = 'Move "' + pair.sourcePath + '" from the source directory to "' + pair.libraryPath +
-    '", replacing the symbolic link?';
-  if (!window.confirm(msg)) return;
+  const rows = [
+    { label: "Move", value: "/" + pair.sourcePath, kind: "from" },
+    { label: "Over link", value: "/" + pair.libraryPath, kind: "to" },
+  ];
+  if (!await confirmDialog('Replace link with target', { icon: '🔁', okText: 'Replace', rows,
+    message: 'The source item moves into the library, replacing the symbolic link that points to it:' })) return;
   await withBusy("Replacing link with its target\u2026 this can take a while on slow drives", async () => {
     try {
       await api.replace(pair.libraryPath);
@@ -134,7 +138,7 @@ async function onDrop(ev) {
   let dir = libPane.path;
   const row = ev.target.closest ? ev.target.closest('.row') : null;
   if (row && row.classList.contains('dir')) dir = row.dataset.path;
-  const name = window.prompt('Name for the new symbolic link in "/' + dir + '":', defaultName);
+  const name = await promptDialog('Create symbolic link', 'Name for the new symbolic link in "/' + dir + '":', defaultName, { icon: '🔗', okText: 'Create' });
   if (name == null) return;
   await withBusy('Creating link…', async () => {
     try {
@@ -148,7 +152,7 @@ async function onDrop(ev) {
 }
 
 async function onNewFolder(dir) {
-  const name = window.prompt('Name for the new folder in "/' + dir + '":', '');
+  const name = await promptDialog('New folder', 'Name for the new folder in "/' + dir + '":', '', { icon: '📁', okText: 'Create' });
   if (name == null || name.trim() === '') return;
   await withBusy('Creating folder…', async () => {
     try {
