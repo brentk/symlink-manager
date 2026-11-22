@@ -5,6 +5,20 @@ Small web app (ASP.NET Core minimal API + vanilla JS frontend, no build step) fo
 drag-and-drop to create links, link badges/connector lines, and "replace link with the real
 file" (moves the target from source into the library and re-points other links).
 
+Features:
+
+- Browse the source and library side by side; link badges and connector lines show which
+  library links point at which source items, and folders that contain links get a faded icon.
+- Drag a source item onto the library to create a relative symlink; click a connector's arrow
+  to replace the link with the real file.
+- Library: create folders, and rename or delete files, folders and symlinks (deleting a link
+  never touches its target; deleting a folder removes everything inside it).
+- Details (ⓘ) on any entry in either pane: full path, type, symlink target or broken state,
+  which library links point at a source item, size (folder sizes load in the background) and
+  file times.
+- The open folders are kept in the URL, so a refresh or bookmark restores the layout.
+- Login with a first-run account setup (see [Authentication](#authentication)).
+
 ## Configuration
 
 | Variable | Meaning |
@@ -32,7 +46,11 @@ Tests: `dotnet test` (from the repo root). End-to-end check: `scripts/smoke.sh`
 
     docker build -t symlink-manager .
     docker run --rm -p 8765:8765 \
-      -v /data/source:/data/source -v /data/library:/data/library symlink-manager
+      -v /data/source:/data/source -v /data/library:/data/library \
+      -v "$PWD/config":/config symlink-manager
+
+`/config` holds the login account and must persist. A ready-made `docker-compose.yml.example`
+is included (copy it to `docker-compose.yml`, adjust the host path, `docker compose up -d --build`).
 
 **Caveat: links are relative.** A link is stored as e.g. `../../source/dir/file.ext`
 (computed inside the container from `/data/library/x/link` to `/data/source/dir/file.ext`).
@@ -43,9 +61,9 @@ Mounting them at unrelated locations produces links that are broken outside the 
 
 ## Security
 
-There is **no authentication**. The app can create, move, and delete entries in the mounted
-directories. Do not expose it publicly; bind to localhost or put it behind an authenticating
-reverse proxy. Paths are confined to the two roots (traversal and escaping symlinks are rejected),
+The app can create, move, rename and delete entries in the mounted directories, so it requires
+a login (see [Authentication](#authentication)). Do not expose it publicly, and use HTTPS if it
+is reachable from anything but a trusted network. Paths are confined to the two roots (traversal and escaping symlinks are rejected),
 and existing entries are never overwritten (collisions return 409).
 
 ## Authentication
