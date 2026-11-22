@@ -21,6 +21,10 @@ public record DeleteRequest(string? Path);
 public record RenameRequest(string? Path, string? Name);
 public record SetupRequest(string? Username, string? Password, string? Code);
 public record LoginRequest(string? Username, string? Password);
+public record InfoResult(string Name, string Path, string FullPath, bool IsDirectory, bool IsSymlink, string? LinkTarget,
+    string? TargetFullPath, bool? TargetExists, long? Size, DateTimeOffset? Created, DateTimeOffset? Modified,
+    DateTimeOffset? Accessed, List<string>? LinkedFrom);
+public record SizeResult(long Bytes, int Files, int Folders, int Links, bool Incomplete);
 public record ErrorResult(string Error);
 
 public class ServiceException(int status, string message) : Exception(message)

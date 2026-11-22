@@ -85,3 +85,50 @@ function open({ title, icon, message, rows, input, okText, cancelText, danger })
 export const confirmDialog = (title, opts) => open({ title, ...opts });
 // Resolves to the entered string, or null if cancelled.
 export const promptDialog = (title, message, value, opts) => open({ title, message, input: value || '', ...opts });
+
+// A read-only details dialog. build(body) fills the body element (and may update it later,
+// e.g. once an async size arrives). Closes on Esc, Enter, backdrop click or the Close button.
+export function infoDialog(title, icon, build) {
+  return new Promise((resolve) => {
+    const backdrop = document.createElement('div');
+    backdrop.className = 'dialog-backdrop';
+    const box = document.createElement('div');
+    box.className = 'dialog dialog-wide';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    const h = document.createElement('div');
+    h.className = 'dialog-title';
+    const i = document.createElement('span');
+    i.className = 'dialog-icon';
+    i.textContent = icon;
+    h.append(i, document.createTextNode(title));
+    const body = document.createElement('div');
+    body.className = 'info-body';
+    const actions = document.createElement('div');
+    actions.className = 'dialog-actions';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'btn btn-primary';
+    close.textContent = 'Close';
+    actions.appendChild(close);
+    box.append(h, body, actions);
+    backdrop.appendChild(box);
+    const previous = document.activeElement;
+    function done() {
+      document.removeEventListener('keydown', onKey, true);
+      backdrop.remove();
+      if (previous && previous.focus) previous.focus();
+      resolve();
+    }
+    function onKey(ev) {
+      if (ev.key === 'Escape' || ev.key === 'Enter') { ev.preventDefault(); done(); }
+      else if (ev.key === 'Tab') { ev.preventDefault(); close.focus(); }
+    }
+    close.addEventListener('click', done);
+    backdrop.addEventListener('mousedown', (ev) => { if (ev.target === backdrop) done(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(backdrop);
+    build(body);
+    close.focus();
+  });
+}

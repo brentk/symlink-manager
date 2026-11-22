@@ -1,7 +1,7 @@
 import { api } from './api.js';
 import { Pane } from './panes.js';
 import { drawLines } from './lines.js';
-import { confirmDialog, promptDialog } from './dialog.js';
+import { confirmDialog, promptDialog, infoDialog } from './dialog.js';
 
 const $ = (id) => document.getElementById(id);
 const container = $('panes');
@@ -165,6 +165,84 @@ async function onNewFolder(dir) {
   });
 }
 
+function fmtBytes(n) {
+  if (n < 1024) return n + ' B';
+  const units = ['KB', 'MB', 'GB', 'TB', 'PB'];
+  let v = n;
+  let u = -1;
+  do { v /= 1024; u++; } while (v >= 1024 && u < units.length - 1);
+  return v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2) + ' ' + units[u] + ' (' + n.toLocaleString() + ' bytes)';
+}
+const fmtDate = (s) => (s ? new Date(s).toLocaleString() : '—');
+
+async function onInfo(entry, root) {
+  let info;
+  try {
+    info = await api.info(root, entry.path);
+  } catch (e) {
+    toast(e.message);
+    return;
+  }
+  await infoDialog('Details', 'ⓘ', (body) => {
+    const grid = document.createElement('dl');
+    grid.className = 'info-grid';
+    const add = (label, value, cls) => {
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      if (cls) dd.className = cls;
+      if (value instanceof Node) dd.appendChild(value); else dd.textContent = value;
+      grid.append(dt, dd);
+      return dd;
+    };
+    const check = (text, warn) => {
+      const l = document.createElement('label');
+      l.className = 'info-check' + (warn ? ' warn' : '');
+      const c = document.createElement('input');
+      c.type = 'checkbox';
+      c.checked = true;
+      c.disabled = true;
+      l.append(c, document.createTextNode(' ' + text));
+      return l;
+    };
+    add('Name', info.name, 'info-strong');
+    add('Full path', info.fullPath, 'info-mono');
+    add('Type', info.isDirectory ? 'Folder' : 'File');
+    if (info.isSymlink) {
+      const box = document.createElement('div');
+      box.appendChild(check('Is a symbolic link'));
+      if (info.targetExists === false) box.appendChild(check('Link target is missing (broken link)', true));
+      add('Symlink', box);
+      add('Points to', info.linkTarget, 'info-mono');
+      add('Resolves to', info.targetFullPath, 'info-mono');
+    }
+    if (info.linkedFrom && info.linkedFrom.length > 0) {
+      const box = document.createElement('div');
+      box.appendChild(check('Symlinked from the library (' + info.linkedFrom.length + ')'));
+      for (const p of info.linkedFrom) {
+        const d = document.createElement('div');
+        d.className = 'info-mono info-sub';
+        d.textContent = '/' + p;
+        box.appendChild(d);
+      }
+      add('Symlinks to it', box);
+    }
+    const sizeEl = add('Size', info.isDirectory ? 'Calculating…' : info.size == null ? '—' : fmtBytes(info.size));
+    add('Modified', fmtDate(info.modified));
+    add('Created', fmtDate(info.created));
+    add('Accessed', fmtDate(info.accessed));
+    body.appendChild(grid);
+    if (info.isDirectory) {
+      api.size(root, entry.path).then((s) => {
+        const items = s.files.toLocaleString() + (s.files === 1 ? ' file, ' : ' files, ') +
+          s.folders.toLocaleString() + (s.folders === 1 ? ' folder' : ' folders') +
+          (s.links > 0 ? ', ' + s.links.toLocaleString() + (s.links === 1 ? ' symbolic link' : ' symbolic links') : '');
+        sizeEl.textContent = fmtBytes(s.bytes) + ' · ' + items + (s.incomplete ? ' (some items unreadable)' : '');
+      }).catch((e) => { sizeEl.textContent = 'Could not calculate: ' + e.message; });
+    }
+  });
+}
+
 async function onRename(entry) {
   const name = await promptDialog('Rename', 'New name for "' + entry.name + '":', entry.name, { icon: '✏️', okText: 'Rename' });
   if (name == null || name.trim() === '' || name.trim() === entry.name) return;
@@ -227,13 +305,13 @@ function setupDrop() {
 
 const srcPane = new Pane({
   root: 'source', title: 'Source', element: $('left'),
-  onChange, onError: toast, onSourceBadge,
+  onChange, onError: toast, onSourceBadge, onInfo,
   onDragStart: (e) => { dragged = e; },
   onDragEnd: () => { dragged = null; },
 });
 const libPane = new Pane({
   root: 'library', title: 'Library', element: $('right'),
-  onChange, onError: toast, onLibraryBadge, onNewFolder, onRename, onDelete,
+  onChange, onError: toast, onLibraryBadge, onNewFolder, onRename, onDelete, onInfo,
 });
 
 window.addEventListener('resize', scheduleRedraw);

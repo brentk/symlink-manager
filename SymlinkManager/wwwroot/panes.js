@@ -145,11 +145,12 @@ export class Pane {
     name.title = entry.name;
     row.appendChild(name);
     // Library rows: rename / delete buttons (revealed on hover).
-    if (isLibrary && (this.opts.onRename || this.opts.onDelete)) {
+    if (this.opts.onInfo || (isLibrary && (this.opts.onRename || this.opts.onDelete))) {
       const acts = el('span', 'row-actions');
       for (const [cls, icon, tip, fn] of [
-        ['rename', '✏️', 'Rename', this.opts.onRename],
-        ['delete', '🗑️', 'Delete', this.opts.onDelete]]) {
+        ['info', 'ⓘ', 'Details', this.opts.onInfo ? (e) => this.opts.onInfo(e, this.root) : null],
+        ['rename', '✏️', 'Rename', isLibrary ? this.opts.onRename : null],
+        ['delete', '🗑️', 'Delete', isLibrary ? this.opts.onDelete : null]]) {
         if (!fn) continue;
         const b = el('button', 'row-btn ' + cls, icon);
         b.type = 'button';

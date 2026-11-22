@@ -173,4 +173,16 @@ body {
 .auth-submit:disabled { opacity: .6; cursor: default; }
 .auth-box { margin-left: auto; display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; }
 .btn-small { padding: 3px 12px; font-size: 12px; }
+.dialog-wide { max-width: 560px; }
+.info-grid { display: grid; grid-template-columns: max-content 1fr; gap: 9px 16px; margin: 0 0 16px; }
+.info-grid dt { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 2px; white-space: nowrap; }
+.info-grid dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.info-strong { font-weight: 600; }
+.info-mono { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--accent); }
+.info-sub { margin-top: 3px; }
+.info-check { display: block; color: var(--text); }
+.info-check.warn { color: var(--danger); }
+.info-check input { accent-color: var(--accent-strong); vertical-align: -2px; }
+.info-check.warn input { accent-color: var(--danger); }
+.row-btn.info { color: var(--accent); font-size: 15px; padding: 1px 6px; }
 .btn-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; margin-right: 6px; }

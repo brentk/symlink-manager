@@ -360,6 +360,67 @@ public class FileSystemService
         return new Entry(newName!, newV, isDir, isLink, info.LinkTarget);
     }
 
+    // Resolves an entry in either pane for info/size (the root itself is not an entry).
+    private string ResolveAny(string rootName, string v)
+    {
+        if (rootName == "library") return ResolveLibraryEntry(v);
+        if (v == "") throw new ServiceException(400, "Cannot inspect the root.");
+        var real = Source.Resolve(v, allowFinalSymlink: true);
+        if (new FileInfo(real).LinkTarget == null && !File.Exists(real) && !Directory.Exists(real))
+            throw new ServiceException(404, "Entry not found.");
+        return real;
+    }
+
+    /// <summary>Details for the info dialog. Cheap: folder sizes come from <see cref="GetSize"/>.</summary>
+    public InfoResult Info(string rootName, string? path)
+    {
+        var v = PathResolver.Normalize(path);
+        var real = ResolveAny(rootName, v);
+        var isDir = Directory.Exists(real);
+        FileSystemInfo info = isDir ? new DirectoryInfo(real) : new FileInfo(real);
+        var linkTarget = info.LinkTarget;
+        var isLink = linkTarget != null;
+        var exists = isDir || File.Exists(real);
+        long? size = !isDir && exists ? new FileInfo(real).Length : null;
+        var targetFull = isLink ? Path.GetFullPath(Path.Combine(Path.GetDirectoryName(real)!, linkTarget!)) : null;
+        var linkedFrom = rootName == "source" ? GetSourceLinks(v).Select(l => l.LibraryPath).ToList() : null;
+        static DateTimeOffset? T(DateTime utc) => utc.Year < 1971 ? null : new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc));
+        return new InfoResult(info.Name, v, real, isDir, isLink, linkTarget, targetFull, isLink ? exists : null, size,
+            T(info.CreationTimeUtc), T(info.LastWriteTimeUtc), T(info.LastAccessTimeUtc), linkedFrom);
+    }
+
+    /// <summary>Total size and counts for a folder (symlinks inside are counted separately, never followed or sized); can be slow on big or slow disks.</summary>
+    public SizeResult GetSize(string rootName, string? path)
+    {
+        var v = PathResolver.Normalize(path);
+        var real = ResolveAny(rootName, v);
+        if (!Directory.Exists(real))
+            return new SizeResult(File.Exists(real) ? new FileInfo(real).Length : 0, 0, 0, 0, false);
+        long bytes = 0; int files = 0, folders = 0, links = 0; var incomplete = false;
+        var stack = new Stack<(string Dir, string V)>();
+        stack.Push((real, v));
+        while (stack.Count > 0)
+        {
+            var (dir, vd) = stack.Pop();
+            List<FileSystemInfo> items;
+            try { items = new DirectoryInfo(dir).EnumerateFileSystemInfos().ToList(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { incomplete = true; continue; }
+            foreach (var i in items)
+            {
+                var vi = vd == "" ? i.Name : vd + "/" + i.Name;
+                if (rootName == "library" && vi == _excluded) continue; // hidden nested source dir
+                if (i.LinkTarget != null) { links++; continue; } // symlinks are counted, not followed or sized
+                if (i is DirectoryInfo) { folders++; stack.Push((i.FullName, vi)); }
+                else
+                {
+                    files++;
+                    try { bytes += ((FileInfo)i).Length; } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { incomplete = true; }
+                }
+            }
+        }
+        return new SizeResult(bytes, files, folders, links, incomplete);
+    }
+
     public Entry Replace(string? libraryPath)
     {
         var libVirtual = PathResolver.Normalize(libraryPath);

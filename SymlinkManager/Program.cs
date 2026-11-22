@@ -115,6 +115,11 @@ api.MapPost("/library/folders", (FileSystemService s, CreateFolderRequest r) =>
 api.MapPost("/links/replace", (FileSystemService s, ReplaceRequest r) => s.Replace(r.LibraryPath));
 api.MapPost("/library/delete", (FileSystemService s, DeleteRequest r) => { s.Delete(r.Path); return Results.NoContent(); });
 api.MapPost("/library/rename", (FileSystemService s, RenameRequest r) => s.Rename(r.Path, r.Name));
+foreach (var root in new[] { "source", "library" })
+{
+    api.MapGet($"/{root}/info", (FileSystemService s, string? path) => s.Info(root, path));
+    api.MapGet($"/{root}/size", (FileSystemService s, string? path) => s.GetSize(root, path));
+}
 
 // --- Account endpoints (open: they are how you sign in). First run creates the account.
 string Client(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";

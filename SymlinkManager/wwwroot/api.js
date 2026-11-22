@@ -40,6 +40,8 @@ export const api = {
   createLink: (sourcePath, libraryDir, name) => postJson('api/links', { sourcePath, libraryDir, name }),
   createFolder: (libraryDir, name) => postJson('api/library/folders', { libraryDir, name }),
   replace: (libraryPath) => postJson('api/links/replace', { libraryPath }),
+  info: (root, path) => request('api/' + root + '/info?' + qs({ path })),
+  size: (root, path) => request('api/' + root + '/size?' + qs({ path })),
   deleteEntry: (path) => postJson('api/library/delete', { path }),
   renameEntry: (path, name) => postJson('api/library/rename', { path, name }),
 };
