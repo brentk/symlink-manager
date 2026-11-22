@@ -173,3 +173,4 @@ body {
 .auth-submit:disabled { opacity: .6; cursor: default; }
 .auth-box { margin-left: auto; display: flex; align-items: center; gap: 10px; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: 13px; }
 .btn-small { padding: 3px 12px; font-size: 12px; }
+.btn-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; margin-right: 6px; }

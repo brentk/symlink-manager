@@ -299,7 +299,16 @@ async function showAccount() {
     const out = document.createElement('button');
     out.type = 'button';
     out.className = 'btn btn-small';
-    out.textContent = 'Sign out';
+    // Door-with-arrow icon (inline SVG so it takes the button's text colour).
+    const ns = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(ns, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('class', 'btn-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', 'M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M16 8l4 4-4 4M20 12H9');
+    icon.appendChild(p);
+    out.append(icon, document.createTextNode('Sign out'));
     out.addEventListener('click', async () => {
       try { await api.logout(); } catch (e) { /* cookie may already be gone */ }
       location.href = 'login.html';
