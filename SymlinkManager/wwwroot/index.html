@@ -6,10 +6,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=__V__">
+<script type="importmap">
+{ "imports": {
+  "./api.js": "./api.js?v=__V__",
+  "./panes.js": "./panes.js?v=__V__",
+  "./lines.js": "./lines.js?v=__V__",
+  "./dialog.js": "./dialog.js?v=__V__"
+} }
+</script>
 </head>
 <body>
-<h1 class="app-title">Symlink Manager</h1>
+<h1 class="app-title"><img src="favicon.svg" alt="" class="app-logo">Symlink Manager</h1>
 <div id="panes">
   <section id="left" class="pane"></section>
   <div class="gutter"></div>

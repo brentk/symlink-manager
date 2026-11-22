@@ -56,6 +56,17 @@ app.UseStatusCodePages(async c =>
     }));
 });
 
+// index.html is served with a cache-busting version (newest file time under wwwroot) on its
+// CSS/JS URLs, so edits and new builds are picked up without a hard refresh. No build step involved.
+string Version() =>
+    new DirectoryInfo(app.Environment.WebRootPath).EnumerateFiles("*", SearchOption.AllDirectories)
+        .Max(f => f.LastWriteTimeUtc).ToString("yyyyMMddHHmmss");
+IResult Index() =>
+    Results.Content(
+        File.ReadAllText(Path.Combine(app.Environment.WebRootPath, "index.html")).Replace("__V__", Version()),
+        "text/html; charset=utf-8");
+app.MapGet("/", () => Index());
+app.MapGet("/index.html", () => Index());
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
