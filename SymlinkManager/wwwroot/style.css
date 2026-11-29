@@ -178,6 +178,7 @@ body {
 .info-grid dt { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding-top: 2px; white-space: nowrap; }
 .info-grid dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .info-strong { font-weight: 600; }
+.info-elapsed { color: var(--muted); font-size: .9em; }
 .info-mono { font: 12.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--accent); }
 .info-sub { margin-top: 3px; }
 .info-check { display: block; color: var(--text); }

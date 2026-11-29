@@ -181,7 +181,37 @@ function fmtBytes(n) {
   do { v /= 1024; u++; } while (v >= 1024 && u < units.length - 1);
   return v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2) + ' ' + units[u] + ' (' + n.toLocaleString() + ' bytes)';
 }
-const fmtDate = (s) => (s ? new Date(s).toLocaleString() : '—');
+// Elapsed time since a timestamp, two largest units, e.g. "24 minutes 23 seconds", "1 year 4 months".
+function fmtElapsed(s, now = new Date()) {
+  const then = new Date(s);
+  if (!s || isNaN(then) || then > now) return '';
+  let years = now.getFullYear() - then.getFullYear();
+  const at = (y, m) => { const d = new Date(then); d.setFullYear(then.getFullYear() + y); d.setMonth(then.getMonth() + m); return d; };
+  while (years > 0 && at(years, 0) > now) years--;
+  let months = 0;
+  while (at(years, months + 1) <= now) months++;
+  let rest = Math.floor((now - at(years, months)) / 1000);
+  const days = Math.floor(rest / 86400); rest %= 86400;
+  const hours = Math.floor(rest / 3600); rest %= 3600;
+  const parts = [[years, 'year'], [months, 'month'], [days, 'day'], [hours, 'hour'], [Math.floor(rest / 60), 'minute'], [rest % 60, 'second']];
+  const i = parts.findIndex(([n]) => n > 0);
+  if (i < 0) return '0 seconds';
+  return parts.slice(i, i + 2).filter(([n]) => n > 0)
+    .map(([n, u]) => n + ' ' + u + (n === 1 ? '' : 's')).join(' ');
+}
+const fmtDate = (s) => {
+  if (!s) return '—';
+  const out = document.createElement('span');
+  out.appendChild(document.createTextNode(new Date(s).toLocaleString()));
+  const ago = fmtElapsed(s);
+  if (ago) {
+    const m = document.createElement('span');
+    m.className = 'info-elapsed';
+    m.textContent = ' (' + ago + ')';
+    out.appendChild(m);
+  }
+  return out;
+};
 
 async function onInfo(entry, root) {
   let info;
