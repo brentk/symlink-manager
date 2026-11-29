@@ -53,6 +53,11 @@ export class Pane {
       this.newBtn.addEventListener('click', () => opts.onNewFolder(this.path));
       actions.appendChild(this.newBtn);
     }
+    this.refreshBtn = el('button', 'up-btn', '⟳ Refresh');
+    this.refreshBtn.type = 'button';
+    this.refreshBtn.title = 'Re-read this folder from disk';
+    this.refreshBtn.addEventListener('click', () => this.refresh());
+    actions.appendChild(this.refreshBtn);
     actions.appendChild(this.upBtn);
     top.appendChild(actions);
     this.header.appendChild(top);
@@ -102,6 +107,20 @@ export class Pane {
 
   reload() {
     return this.load(this.path);
+  }
+
+  // User-triggered refresh: re-read the current folder, keeping the scroll position.
+  async refresh() {
+    const top = this.listEl.scrollTop;
+    this.refreshBtn.disabled = true;
+    try {
+      if (await this.reload()) {
+        this.listEl.scrollTop = top;
+        this.opts.onChange(); // link lines depend on scroll position
+      }
+    } finally {
+      this.refreshBtn.disabled = false;
+    }
   }
 
   renderCrumbs() {
